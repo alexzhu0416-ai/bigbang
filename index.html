@@ -1,0 +1,2002 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>奇点大爆炸</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: #04060f; }
+  body {
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    color: #eef2ff; min-height: 100dvh; display: flex; align-items: center; justify-content: center;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    overscroll-behavior: none; user-select: none; -webkit-user-select: none;
+  }
+  #stage {
+    position: relative; width: min(100vw, calc(100dvh * 420 / 760)); aspect-ratio: 420 / 760;
+    max-height: 100dvh; overflow: hidden; background: #070b1e;
+  }
+  @media (min-width: 520px) { #stage { border-radius: 22px; box-shadow: 0 24px 70px rgba(0,0,0,.65), 0 0 0 1px #232c52; } }
+  canvas#game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+  /* ---------- HUD：「时空回溯」卡片 + 右侧竖排按钮 ---------- */
+  #hud { position: absolute; top: 8px; left: 8px; right: 8px; height: 104px; display: flex; gap: 8px; z-index: 5; pointer-events: none; }
+  #hud-card {
+    flex: 1; min-width: 0; background: rgba(10,16,38,.90); border: 1px solid #2c3a68; border-radius: 16px;
+    padding: 8px 12px 9px; display: flex; flex-direction: column; justify-content: space-between;
+  }
+  #hud-top { display: flex; align-items: center; gap: 8px; }
+  #era-badge {
+    font-size: 11px; font-weight: 900; letter-spacing: .14em; color: #082f49;
+    background: #7dd3fc; border-radius: 999px; padding: 2.5px 9px 2.5px 11px; flex: none;
+  }
+  #era-label { margin-left: auto; font-size: 13.5px; font-weight: 900; color: #ffd166; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #pause-btn {
+    pointer-events: auto; width: 28px; height: 24px; min-height: 24px; border-radius: 8px; flex: none;
+    border: 1px solid #33406e; background: rgba(22,30,64,.9); color: #dbe4ff; font-size: 10px;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
+  }
+  #pause-btn:active { transform: scale(.94); }
+  #years-row { display: flex; align-items: baseline; gap: 7px; line-height: 1.05; }
+  #years-back { font-size: 15px; font-weight: 800; color: #c3cffb; }
+  #years-num { font-size: 31px; font-weight: 900; color: #fff; text-shadow: 0 2px 14px rgba(80,140,255,.55); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #years-unit { font-size: 15px; font-weight: 800; color: #ffd166; }
+  #progress-wrap { height: 7px; border-radius: 5px; background: #1a2347; overflow: hidden; }
+  #progress-bar {
+    height: 100%; width: 0%; border-radius: 5px;
+    background: linear-gradient(90deg, #38bdf8, #a3e635, #facc15, #fb923c, #f472b6);
+    background-size: 300px 100%; transition: width .45s cubic-bezier(.2,.9,.3,1.2);
+  }
+  #hud-bottom { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: 11px; color: #aebadd; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #hud-bottom b { color: #fff; font-weight: 900; }
+  #hud-target { color: #8fa0cf; }
+  #side-btns { width: 68px; flex: none; display: flex; flex-direction: column; gap: 6px; pointer-events: auto; }
+  .side-btn {
+    flex: 1; min-height: 0; border-radius: 12px; border: 1px solid #33406e;
+    background: rgba(16,22,48,.92); color: #dbe4ff; font-family: inherit;
+    font-size: 13.5px; font-weight: 900; letter-spacing: .18em; text-indent: .18em;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
+  }
+  .side-btn:active { transform: scale(.95); }
+  .icon-btn {
+    pointer-events: auto; width: 42px; height: 42px; min-height: 42px; border-radius: 13px; flex: none;
+    border: 1px solid #33406e; background: rgba(16,22,48,.88); color: #dbe4ff; font-size: 18px;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
+  }
+  .icon-btn:active { transform: scale(.94); }
+  #combo-tag {
+    position: absolute; top: 128px; right: 20px; z-index: 5; pointer-events: none;
+    font-size: 15px; font-weight: 900; color: #ffd166; text-shadow: 0 2px 10px rgba(255,150,0,.6);
+    opacity: 0; transform: scale(.8); transition: opacity .15s, transform .15s;
+  }
+  #combo-tag.show { opacity: 1; transform: scale(1); }
+  #banner {
+    position: absolute; top: 132px; left: 50%; transform: translate(-50%,-8px); z-index: 6; pointer-events: none;
+    background: rgba(10,14,36,.92); border: 1px solid #46579b; color: #fff; font-weight: 800; font-size: 15px;
+    padding: 9px 18px; border-radius: 999px; opacity: 0; transition: opacity .2s, transform .2s; white-space: nowrap;
+    box-shadow: 0 8px 28px rgba(0,0,0,.5);
+  }
+  #banner.show { opacity: 1; transform: translate(-50%,0); }
+  /* ---------- 底部合成链横条（可横滑，高亮已达最高） ---------- */
+  #chain-strip {
+    position: absolute; left: 8px; right: 8px; bottom: 8px; height: 44px; z-index: 5;
+    display: flex; align-items: center; gap: 4px; padding: 6px 8px;
+    background: rgba(10,16,38,.90); border: 1px solid #2c3a68; border-radius: 14px;
+    overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  #chain-strip::-webkit-scrollbar { display: none; }
+  .strip-chip {
+    flex: none; display: flex; align-items: center; gap: 5px; padding: 5px 9px;
+    border-radius: 999px; border: 1px solid #2c3866; background: #101736;
+    font-size: 12px; font-weight: 800; color: #dbe4ff; white-space: nowrap; opacity: .48;
+  }
+  .strip-chip .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .strip-chip.reached { opacity: 1; border-color: #46579b; }
+  .strip-chip.max { opacity: 1; border-color: #ffd166; background: #3a2c05; color: #ffe9a8; box-shadow: 0 0 12px rgba(255,190,60,.35); }
+  .strip-sep { flex: none; color: #5d6c99; font-size: 12px; font-weight: 900; }
+
+  /* ---------- overlays ---------- */
+  .overlay {
+    position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; padding: 26px 16px; text-align: center;
+    background: rgba(4,6,18,.72); backdrop-filter: blur(3px);
+  }
+  .overlay.hidden { display: none; }
+  .game-title { font-size: 46px; font-weight: 900; letter-spacing: .06em; line-height: 1.1; margin: 0; color: #fff;
+    text-shadow: 0 0 26px rgba(255,190,80,.75), 0 0 60px rgba(120,90,255,.6); }
+  .game-sub { margin: 10px 0 0; font-size: 14.5px; line-height: 1.7; color: #c3cffb; font-weight: 600; }
+  .game-sub b { color: #ffd166; }
+  #chain { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 16px 0 0; width: 100%; max-width: 372px; }
+  .chain-chip { min-width: 0; overflow: hidden; font-weight: 800; padding: 6px 2px 5px; border-radius: 12px; border: 1.5px solid; background: rgba(10,14,36,.85); line-height: 1.3; }
+  .chain-chip .nm { font-size: 12px; line-height: 1.3; }
+  .chain-chip .nm.long { font-size: 10px; }
+  .chain-chip .sz { font-size: 9.5px; font-weight: 600; color: #93a5d8; }
+  .chain-chip.sing { grid-column: 1 / -1; }
+  .chain-note { margin-top: 10px; font-size: 11px; line-height: 1.65; color: #7e8fc0; font-weight: 600; max-width: 360px; }
+  .big-btn {
+    margin-top: 18px; border: none; cursor: pointer; font-family: inherit;
+    font-size: 21px; font-weight: 900; letter-spacing: .12em; color: #2a1503;
+    background: #ffb703; padding: 15px 52px; border-radius: 999px; min-height: 56px;
+    box-shadow: 0 10px 30px rgba(255,160,0,.4), inset 0 -3px 0 rgba(0,0,0,.18);
+  }
+  .big-btn:active { transform: scale(.96); }
+  .ghost-btn {
+    margin-top: 12px; cursor: pointer; font-family: inherit; font-size: 15px; font-weight: 800;
+    color: #dbe4ff; background: rgba(22,30,64,.9); border: 1px solid #3a4880;
+    padding: 11px 34px; border-radius: 999px; min-height: 46px;
+  }
+  .ghost-btn:active { transform: scale(.96); }
+  .menu-best { margin-top: 16px; font-size: 13px; color: #93a5d8; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .rules { margin-top: 14px; font-size: 12.5px; line-height: 1.85; color: #8fa0cf; font-weight: 600; }
+  .rules b { color: #ff8fa3; }
+
+  /* result card */
+  #result-card {
+    width: 100%; max-width: 348px; background: #0d1330; border: 1.5px solid #3a4880; border-radius: 22px;
+    padding: 22px 22px 18px; box-shadow: 0 24px 60px rgba(0,0,0,.6);
+  }
+  #result-kicker { font-size: 12px; letter-spacing: .4em; color: #ff8fa3; font-weight: 900; }
+  #result-kicker.win { color: #ffd166; }
+  #result-years { font-size: 40px; font-weight: 900; line-height: 1.15; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  #result-years small { font-size: 17px; color: #ffd166; }
+  #result-event { margin-top: 12px; background: #131b42; border: 1px solid #2c3866; border-radius: 14px; padding: 12px 14px; text-align: left; }
+  #result-event .when { font-size: 11.5px; color: #93a5d8; font-weight: 800; letter-spacing: .12em; }
+  #result-event .what { font-size: 19px; font-weight: 900; margin-top: 2px; }
+  #result-event .why { font-size: 13px; line-height: 1.65; color: #c3cffb; margin-top: 4px; font-weight: 600; }
+  #result-stats { display: flex; gap: 8px; margin-top: 12px; }
+  .stat { flex: 1; background: #131b42; border: 1px solid #2c3866; border-radius: 12px; padding: 8px 4px; }
+  .stat .v { font-size: 16px; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .stat .k { font-size: 10.5px; color: #93a5d8; font-weight: 700; margin-top: 1px; }
+  #result-best { margin-top: 11px; font-size: 12.5px; color: #93a5d8; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #result-best .new { color: #ffd166; }
+  .pause-title { font-size: 34px; font-weight: 900; letter-spacing: .2em; margin: 0; }
+  .menu-row { display: flex; gap: 10px; align-items: center; margin-top: 18px; }
+  .menu-row .big-btn { margin-top: 0; }
+  .menu-row .ghost-btn { margin-top: 0; padding: 13px 26px; min-height: 52px; font-size: 16px; }
+
+  /* ---------- 天体图鉴（12 级全动图，复用游戏内 drawBody） ---------- */
+  #codex-screen { z-index: 30; justify-content: flex-start; padding: 14px 12px; overflow-y: auto; background: rgba(4,6,18,.90); }
+  .codex-head { width: 100%; max-width: 400px; display: flex; align-items: center; gap: 10px; }
+  .codex-title { font-size: 24px; font-weight: 900; letter-spacing: .14em; margin: 0; text-align: left; color: #fff;
+    text-shadow: 0 0 18px rgba(120,90,255,.65); }
+  .codex-progress { font-size: 12px; color: #93a5d8; font-weight: 700; text-align: left; margin-top: 2px; }
+  .codex-head .sp { flex: 1; }
+  #codex-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; width: 100%; max-width: 400px; margin-top: 10px; }
+  .codex-cell { background: rgba(13,18,42,.88); border: 1.5px solid #2c3866; border-radius: 14px; padding: 4px 4px 5px; min-width: 0; }
+  .codex-cell canvas { width: 100%; aspect-ratio: 112 / 72; display: block; }
+  .codex-name { font-size: 11px; font-weight: 900; line-height: 1.15; min-height: 25.3px;
+    display: flex; align-items: center; justify-content: center; }
+  .codex-meta { font-size: 9.5px; line-height: 1.4; color: #93a5d8; font-weight: 600; }
+  .codex-cell.locked { border-color: #232c52 !important; }
+  .codex-cell.locked .codex-name { color: #5d6c99 !important; }
+  .codex-cell.locked .codex-meta { color: #4c5a85; }
+  .codex-note { margin-top: 8px; font-size: 11px; line-height: 1.5; color: #7e8fc0; font-weight: 600; }
+  #codex-close-btn { margin-top: 10px; padding: 9px 30px; min-height: 42px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="420" height="760"></canvas>
+
+  <div id="hud">
+    <div id="hud-card">
+      <div id="hud-top">
+        <span id="era-badge">时空回溯</span>
+        <span id="era-label">公元2026年</span>
+        <button id="pause-btn" aria-label="暂停">❚❚</button>
+      </div>
+      <div id="years-row"><span id="years-back">回到</span><span id="years-num">0</span><span id="years-unit">年前</span></div>
+      <div id="progress-wrap"><div id="progress-bar"></div></div>
+      <div id="hud-bottom">
+        <span>最高天体：<b id="max-body">月球</b></span>
+        <span id="best-line">最佳 0年前</span>
+        <span id="hud-target">合出奇点达138亿年</span>
+      </div>
+    </div>
+    <div id="side-btns">
+      <button class="side-btn" id="codex-btn">图鉴</button>
+      <button class="side-btn" id="mute-btn">静音</button>
+      <button class="side-btn" id="side-restart-btn">重开</button>
+    </div>
+  </div>
+  <div id="combo-tag"></div>
+  <div id="banner"></div>
+  <div id="chain-strip" aria-label="合成链"></div>
+
+  <!-- 开始 -->
+  <div class="overlay" id="menu-screen">
+    <h1 class="game-title">奇点大爆炸</h1>
+    <p class="game-sub">把天体一个个撞成更大的天体，<br>一路合并回 <b>138 亿年前</b>的宇宙起点。</p>
+    <div id="chain"></div>
+    <div class="chain-note">尺寸为约数（NASA / ESA 等公开口径）；太阳按尺度排在地球与太阳系之间。<br>已省略银河系次星系群、古尔德带等冷门层级。</div>
+    <div class="menu-row">
+      <button class="big-btn" id="start-btn">开始回溯</button>
+      <button class="ghost-btn" id="menu-codex-btn">天体图鉴</button>
+    </div>
+    <div class="menu-best" id="menu-best"></div>
+    <div class="rules">拖动瞄准 · 松手发射 · 同类接触就合并<br>天体被挤出盘面<b>底边框</b>停留 2 秒，就会提前爆炸</div>
+  </div>
+
+  <!-- 暂停 -->
+  <div class="overlay hidden" id="pause-screen">
+    <h2 class="pause-title">已暂停</h2>
+    <p class="game-sub" id="pause-info"></p>
+    <button class="big-btn" id="resume-btn">继续</button>
+    <button class="ghost-btn" id="pause-codex-btn">天体图鉴</button>
+    <button class="ghost-btn" id="pause-music-btn">音乐：开</button>
+    <button class="ghost-btn" id="pause-sfx-btn">音效：开</button>
+    <button class="ghost-btn" id="restart-btn">重新开始</button>
+    <button class="ghost-btn" id="home-btn">回主菜单</button>
+  </div>
+
+  <!-- 结算 -->
+  <div class="overlay hidden" id="result-screen">
+    <div id="result-card">
+      <div id="result-kicker">💥 爆 炸 了</div>
+      <div id="result-years">0 <small>年前</small></div>
+      <div id="result-event">
+        <div class="when" id="event-when"></div>
+        <div class="what" id="event-what"></div>
+        <div class="why" id="event-why"></div>
+      </div>
+      <div id="result-stats">
+        <div class="stat"><div class="v" id="stat-max">—</div><div class="k">最高合成</div></div>
+        <div class="stat"><div class="v" id="stat-combo">×1</div><div class="k">最高连击</div></div>
+        <div class="stat"><div class="v" id="stat-shots">0</div><div class="k">发射次数</div></div>
+      </div>
+      <div id="result-best"></div>
+    </div>
+    <button class="big-btn" id="retry-btn">再来一局</button>
+    <button class="ghost-btn" id="result-codex-btn">天体图鉴</button>
+    <button class="ghost-btn" id="result-home-btn">回主菜单</button>
+  </div>
+
+  <!-- 天体图鉴：12 级全部动图（与盘面同一套绘制） -->
+  <div class="overlay hidden" id="codex-screen">
+    <div class="codex-head">
+      <div>
+        <h2 class="codex-title">天体图鉴</h2>
+        <div class="codex-progress" id="codex-progress"></div>
+      </div>
+      <div class="sp"></div>
+      <button class="icon-btn" id="codex-x-btn" aria-label="关闭图鉴">✕</button>
+    </div>
+    <div id="codex-grid"></div>
+    <div class="codex-note">图示大小随碰撞半径递增 · 两个可观测宇宙合并成奇点，回到 138 亿年前</div>
+    <button class="ghost-btn" id="codex-close-btn">关闭图鉴</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   奇点大爆炸 · 1 关合并游戏（咕嘟锅同款拖动瞄准松手发射）
+   逻辑坐标 420×760，Canvas 手绘天体，WebAudio 合成音乐音效
+   ============================================================ */
+var W = 420, H = 760;
+var FIELD = { x: 14, y: 120, w: 392, h: 456, r: 14 };   // 深空盘面（细边框圆角），底边 576
+var LINE_Y = FIELD.y + FIELD.h;                          // 爆炸线就是盘面底部边框本身，不再另画警戒线
+var LAUNCH = { x: 210, y: 652 };                         // 发射区托座基准
+var SPAWN = { x: 210, y: 638 };                          // 出射点（边框下方，穿过底边进入盘面）
+var SHOT_SPEED = 760, SHOT_COOLDOWN = 0.30;
+/* 盘壁恢复系数：撞壁只衰减法向分量。物理与瞄准预览折线共用这一个参数，
+   预览按实际反弹画，折线就是天体真正走的线（咕嘟锅定版做法）。 */
+var WALL_REST = 0.68;
+var WALL_FRICTION = 0.82;   // 撞壁后切向速度保留比例（盘壁摩擦，预览折线同式计算）
+var BALL_REST = 0.55;       // 球间恢复系数（原 0.80，调低让堆积更稳、不乱弹）
+var DANGER_TIME = 2.0;                                   // 越线停留多久爆炸
+
+/* 12 级合并链（按地球在宇宙中的层级补全，尺寸为约数，见图鉴）：
+   月球→地球→太阳→太阳系→本地泡→猎户臂→银河系→本星系群→
+   室女座超星系团→拉尼亚凯亚超星系团→双鱼-鲸鱼座超星系团复合体→可观测宇宙，
+   两个可观测宇宙合奇点。太阳是按尺度排在地球与太阳系之间（非包含关系）。
+   years = 合成该级的原始收益（连击另乘），经饱和曲线映射为显示年份；低级只给零头。 */
+var BODIES = [
+{ name: "月球",           r: 16, years: 0,    color: "#cfd6e4" },
+  { name: "地球",           r: 19, years: 0.005, color: "#4da3ff" },
+  { name: "太阳",           r: 23, years: 0.013, color: "#ffb703" },
+  { name: "太阳系",         r: 28, years: 0.035, color: "#ff8c42" },
+  { name: "本地泡",         r: 33, years: 0.09, color: "#7ce7ff" },
+  { name: "猎户臂",         r: 39, years: 0.3,  color: "#ff8fab" },
+  { name: "银河系",         r: 46, years: 0.85,  color: "#c77dff" },
+  { name: "本星系群",       r: 54, years: 2.2,  color: "#ff9ec4" },
+  { name: "室女座超星系团", r: 62, years: 3.8,   color: "#e2a8ff" },
+  { name: "拉尼亚凯亚",     r: 70, years: 13,   color: "#ffb8da" },
+  { name: "双鱼-鲸鱼座",    r: 78, years: 28,   color: "#ffcf7d" },
+  { name: "可观测宇宙",     r: 86, years: 48,   color: "#b8a8ff" }
+];
+var FULL_NAME = ["月球","地球","太阳","太阳系","本地泡","猎户臂","银河系","本星系群",
+                 "室女座超星系团","拉尼亚凯亚超星系团","双鱼-鲸鱼座超星系团复合体","可观测宇宙"];
+/* 每级约尺寸（图鉴展示，标约；太阳系为引力范围直径口径） */
+var SIZES = ["直径约3,474 km","直径约12,742 km","直径约139万 km","引力范围约4光年",
+             "直径约210–815光年","长约1万光年","直径约10万光年","直径约1,000万光年",
+             "直径约1.1亿光年","跨约5.2亿光年","直径约10亿光年","直径约930亿光年"];
+var MAX_YEARS = 138;                                     // 亿年封顶，只有合出奇点才精确到达
+/* 回溯收益饱和曲线：合并收益先累积为 raw，再映射 years = 138×(1−e^(−raw/67))。
+   线性累积时高级合并的树形翻倍会让双鱼座阶段就封顶；饱和曲线下普通局几十亿、
+   瞄准高手 80–110 亿、接近奇点的高级连锁才逼近 138，奇点本身直接置 138。
+   K=67 由机器人 14×2 局标定：乱射中位约 36 亿、瞄准中位约 82 亿。 */
+var YEARS_K = 67;
+function yearsFromRaw(raw) { return MAX_YEARS * (1 - Math.exp(-raw / YEARS_K)); }
+/* 发射池扩到本地泡补偿 12 级链长：月球30% 地球28% 太阳24% 太阳系12%（低） 本地泡6%（极低） */
+var SPAWN_POOL = [];
+[[0,30],[1,28],[2,24],[3,12],[4,6]].forEach(function (p) {
+  for (var i = 0; i < p[1]; i++) SPAWN_POOL.push(p[0]);
+});
+/* 开局空盘面：无预置天体，全靠发射一颗颗合上去 */
+
+/* 年份事件表（亿年前，约数；结算按对数距离取最接近一条） */
+var EVENTS = [
+  { y: 138,     t: "宇宙大爆炸",           d: "时间和空间从一个奇点开始膨胀——你刚刚亲手合出了它。" },
+  { y: 137.996, t: "宇宙微波背景形成",     d: "宇宙冷却到光能自由穿行，第一缕光至今仍在我们身边回响。" },
+  { y: 136,     t: "第一批恒星点亮",       d: "黑暗时代结束，最早的恒星开始把氢和氦锻造成更重的元素。" },
+  { y: 135,     t: "银河系开始形成",       d: "原始气体云在引力下坍缩，我们的银河系迈出第一步。" },
+  { y: 126,     t: "银河系最古老的球状星团", d: "这些恒星团活过了宇宙的大半生，至今绕着银心运行。" },
+  { y: 88,      t: "银河系盘中恒星大量诞生", d: "银盘逐渐成形，恒星一代代生灭，富集着星际物质。" },
+  { y: 60,      t: "暗能量主导，膨胀加速", d: "神秘的暗能量开始占上风，宇宙膨胀由减速转为加速。" },
+  { y: 46,      t: "太阳与太阳系形成",     d: "一片星云坍缩成太阳，残余物质盘旋成行星。" },
+  { y: 45.4,    t: "地球形成",             d: "尘埃与岩石在撞击中拼出地球，表面还是一片熔岩海洋。" },
+  { y: 45,      t: "月球诞生",             d: "原行星忒伊亚撞上地球，飞溅的碎片凝聚成了月球。" },
+  { y: 40,      t: "原始海洋出现",         d: "地球冷却，水蒸气凝结成雨，汇成了最初的海洋。" },
+  { y: 38,      t: "最早的生命迹象",       d: "岩石中留下疑似微生物的化学痕迹，生命可能已经登场。" },
+  { y: 24,      t: "大氧化事件",           d: "蓝细菌光合作用放出氧气，改写了整个地球的大气。" },
+  { y: 20,      t: "真核生物出现",         d: "细胞吞下另一个细胞变成线粒体，复杂生命有了能量引擎。" },
+  { y: 7.2,     t: "雪球地球",             d: "冰川几乎封住整个地球，生命在冰下艰难熬过寒冬。" },
+  { y: 5.41,    t: "寒武纪大爆发",         d: "短短数百万年里，带眼睛、腿和甲壳的动物纷纷登场。" },
+  { y: 4.45,    t: "奥陶纪末大灭绝",       d: "冰期与海平面骤降，约八成物种消失。" },
+  { y: 3.75,    t: "鱼类登上陆地",         d: "带腕骨的鱼撑起身体，脊椎动物迈出上岸的第一步。" },
+  { y: 2.52,    t: "二叠纪末大灭绝",       d: "史上最惨烈的大灭绝，九成以上海洋物种消失。" },
+  { y: 2.01,    t: "三叠纪末大灭绝",       d: "火山活动清空舞台，恐龙随后接管了陆地。" },
+  { y: 1.3,     t: "开花植物兴起",         d: "被子植物迅速扩散，昆虫与花朵开始互相成就。" },
+  { y: 0.66,    t: "恐龙灭绝",             d: "小行星撞击尤卡坦半岛，哺乳动物等来了机会。" },
+  { y: 0.55,    t: "灵长类分化",           d: "树栖的早期灵长类出现，我们这一支开始分叉。" },
+  { y: 0.07,    t: "人科与黑猩猩分化",     d: "人类与黑猩猩的共同祖先分道扬镳，各自演化。" },
+  { y: 0.003,   t: "智人出现",             d: "约30万年前，智人在非洲登场，故事轮到我们讲。" },
+  { y: 0.00012, t: "农业革命",             d: "约1.2万年前，人类开始种地驯畜，文明加速启动。" }
+];
+function nearestEvent(years) {
+  var target = Math.log10(Math.max(years, 0.00005) + 0.00005), best = EVENTS[EVENTS.length - 1], bd = 1e9;
+  EVENTS.forEach(function (e) {
+    var d = Math.abs(Math.log10(e.y + 0.00005) - target);
+    if (d < bd) { bd = d; best = e; }
+  });
+  return best;
+}
+function fmtYears(y) {  // y 单位：亿年
+  if (y >= 100) return Math.round(y) + " 亿";
+  if (y >= 10) return (Math.round(y * 10) / 10) + " 亿";
+  if (y >= 1) return (Math.round(y * 100) / 100) + " 亿";
+  if (y >= 0.01) return Math.round(y * 10000) + " 万";
+  if (y > 0) return Math.max(1, Math.round(y * 1e8 / 1000)) + " 千";
+  return "0";
+}
+
+/* 回溯年份 → 公元年份/时代名（HUD 右上角）：2026 年内显示公元年份，更早显示时代 */
+function eraLabel(yearsYi) {
+  var ago = yearsYi * 1e8;
+  if (ago < 2026) return "公元" + (2026 - Math.floor(ago)) + "年";
+  if (ago < 11700) return "全新世";
+  if (ago < 2.58e6) return "更新世 · 冰期";
+  if (ago < 66e6) return "新生代";
+  if (ago < 252e6) return "中生代 · 恐龙时代";
+  if (ago < 541e6) return "古生代";
+  if (ago < 4.6e9) return "前寒武纪";
+  if (ago < 13e9) return "星系形成期";
+  if (yearsYi >= 137.5) return "宇宙大爆炸";
+  return "宇宙早期";
+}
+
+/* ---------------- 状态与存档 ---------------- */
+var canvas = document.getElementById("game"), ctx = canvas.getContext("2d");
+function $(id) { return document.getElementById(id); }
+var G = {
+  state: "menu",            // menu | playing | paused | ending | result
+  balls: [], particles: [], floaters: [], rings: [],
+  years: 0, rawYears: 0, shownYears: 0, combo: 0, comboTimer: 0, maxCombo: 0,
+  maxLevel: 0, shots: 0, elapsed: 0, cooldown: 0,
+  current: 0, next: 0, danger: 0, dangerBall: null,
+  aim: null, kbAim: false, aimAngle: -Math.PI / 2,
+  shake: 0, flash: 0, endTimer: 0, endWin: false, time: 0, hintDone: false
+};
+var SAVE_KEY = "singularity-boom-save-v2";   /* v2：收益曲线重排，旧纪录（含溢出 bug 刷出的 138）不再可比，清零重记 */
+/* unlocked = 图鉴已点亮的最高级（下标）；发射池能直接遇到的月球–本地泡（0–4）默认点亮，
+   猎户臂以上靠合成点亮，合出即解锁并持久化 */
+var save = { best: 0, music: true, sfx: true, unlocked: 4 };
+try {
+  var raw = window.localStorage.getItem(SAVE_KEY);
+  if (raw) { var d = JSON.parse(raw); if (d) {
+    save.best = +d.best || 0; save.music = d.music !== false; save.sfx = d.sfx !== false;
+    if (typeof d.unlocked === "number") save.unlocked = clamp(Math.floor(d.unlocked), 0, BODIES.length - 1);
+  } }
+} catch (e) {}
+function persist() { try { window.localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+
+/* 每级基础自转角速度（rad/s，绘制 angle 的真实转速）：小天体明显自转、
+   大天体缓转、团簇级极慢但不停。方向每颗随机，碰撞扰动 av 后
+   逐渐回落到带方向的基础转速 spin，静止堆积也持续旋转。 */
+var SPIN = [0.55, 0.65, 0.45, 0.38, 0.34, 0.28, 0.24, 0.17, 0.14, 0.12, 0.10, 0.08];
+var ballSeq = 0;
+function makeBall(lv, x, y, vx, vy) {
+  var spin = SPIN[lv] * (Math.random() < 0.72 ? 1 : -1);
+  return { id: ++ballSeq, lv: lv, r: BODIES[lv].r, x: x, y: y, vx: vx || 0, vy: vy || 0,
+           angle: Math.random() * 6.283, spin: spin, av: spin,
+           squash: 0, born: G.elapsed, grace: false, dead: false, seed: Math.random() * 1000 };
+}
+function ballR(b) { return b.r; }   /* 半径出生时缓存，物理内层循环免查表 */
+function clampAv(b) {               /* 转速上限随等级收紧，大天体被撞也不会狂转 */
+  var m = Math.max(0.9, SPIN[b.lv] * 5);
+  b.av = Math.max(-m, Math.min(m, b.av));
+}
+function randSpawn() { return SPAWN_POOL[Math.floor(Math.random() * SPAWN_POOL.length)]; }
+
+/* 星野（固定种子，开局生成一次） */
+var stars = [], nebulas = [];
+(function () {
+  var s = 987654321;
+  function rnd() { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }
+  for (var i = 0; i < 190; i++) stars.push({ x: rnd() * W, y: rnd() * H, r: 0.5 + rnd() * 1.5, tw: rnd() * 6.28, sp: 0.6 + rnd() * 2.2 });
+  var cols = ["88,60,180", "30,110,160", "170,60,120", "40,80,190"];
+  for (var j = 0; j < 7; j++) nebulas.push({ x: 40 + rnd() * 340, y: 130 + rnd() * 480, r: 70 + rnd() * 110, c: cols[j % 4], a: 0.10 + rnd() * 0.08 });
+})();
+
+/* ---------------- 音频：合成 BGM + 音效，独立开关 ---------------- */
+var AC = null, masterGain = null, analyser = null, musicTimer = null, musicStep = 0;
+function ensureAudio() {
+  if (AC) { if (AC.state === "suspended") AC.resume(); return; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = AC.createGain(); masterGain.gain.value = 0.9;
+    analyser = AC.createAnalyser(); analyser.fftSize = 256;
+    masterGain.connect(analyser); analyser.connect(AC.destination);
+  } catch (e) { AC = null; }
+}
+function tone(freq, t0, dur, type, vol, slideTo) {
+  if (!AC) return;
+  var o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(freq, t0);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + dur);
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(vol, t0 + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(masterGain); o.start(t0); o.stop(t0 + dur + 0.05);
+}
+function noiseBurst(t0, dur, vol, freq) {
+  if (!AC) return;
+  var len = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, len, AC.sampleRate);
+  var ch = buf.getChannelData(0);
+  for (var i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  var src = AC.createBufferSource(); src.buffer = buf;
+  var f = AC.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = freq || 900;
+  var g = AC.createGain(); g.gain.value = vol;
+  src.connect(f); f.connect(g); g.connect(masterGain); src.start(t0);
+}
+function now() { return AC ? AC.currentTime : 0; }
+var SFX = {
+  shoot: function () { if (!save.sfx || !AC) return; tone(520, now(), 0.16, "sine", 0.10, 980); },
+  bounce: function (v) { if (!save.sfx || !AC) return; tone(150 + Math.min(160, v * 0.25), now(), 0.07, "triangle", Math.min(0.10, v / 5200)); },
+  merge: function (lv, combo) {
+    if (!save.sfx || !AC) return;
+    var base = 330 * Math.pow(2, (lv + Math.min(combo, 8)) / 12), t = now();
+    tone(base, t, 0.22, "sine", 0.16); tone(base * 1.5, t + 0.05, 0.24, "sine", 0.12);
+    tone(base * 2, t + 0.10, 0.30, "triangle", 0.10); noiseBurst(t, 0.12, 0.05, 2400);
+  },
+  warn: function () { if (!save.sfx || !AC) return; tone(880, now(), 0.12, "square", 0.045); tone(880, now() + 0.16, 0.12, "square", 0.045); },
+  boom: function (win) {
+    if (!save.sfx || !AC) return; var t = now();
+    noiseBurst(t, 1.4, 0.5, 500); tone(120, t, 1.2, "sine", 0.4, 32);
+    if (win) [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone(f, t + 0.25 + i * 0.13, 0.5, "triangle", 0.14); });
+  },
+  click: function () { if (!save.sfx || !AC) return; tone(660, now(), 0.07, "triangle", 0.08); }
+};
+/* BGM：慢速五声音阶星云琶音 + 低音垫 */
+var SCALE = [220, 261.6, 293.7, 329.6, 392, 440, 523.3, 587.3];
+var BGM_SEQ = [0, 4, 2, 5, 4, 1, 3, 6, 5, 2, 4, 7, 6, 3, 5, 4];
+function startMusic() {
+  if (!AC || musicTimer || !save.music) return;
+  musicTimer = setInterval(function () {
+    if (!save.music || G.state === "paused") return;
+    var t = now() + 0.03, idx = BGM_SEQ[musicStep % BGM_SEQ.length];
+    tone(SCALE[idx], t, 1.5, "sine", 0.045);
+    tone(SCALE[idx] * 2, t, 0.9, "sine", 0.014);
+    if (musicStep % 8 === 0) tone(110, t, 3.4, "triangle", 0.05);
+    if (musicStep % 16 === 8) tone(82.4, t, 3.4, "triangle", 0.045);
+    musicStep++;
+  }, 430);
+}
+function audioLevel() {  // 验收探针：当前输出电平峰值
+  if (!analyser) return 0;
+  var arr = new Uint8Array(analyser.fftSize); analyser.getByteTimeDomainData(arr);
+  var peak = 0; for (var i = 0; i < arr.length; i++) peak = Math.max(peak, Math.abs(arr[i] - 128) / 128);
+  return peak;
+}
+function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+
+/* ---------------- 盘壁几何（预览与物理共用） ---------------- */
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+var CORNERS = [[FIELD.x + FIELD.r, FIELD.y + FIELD.r], [FIELD.x + FIELD.w - FIELD.r, FIELD.y + FIELD.r],
+               [FIELD.x + FIELD.r, FIELD.y + FIELD.h - FIELD.r], [FIELD.x + FIELD.w - FIELD.r, FIELD.y + FIELD.h - FIELD.r]];
+/* 从 (x,y) 沿单位方向 (dx,dy) 射线，求球心（半径 r 内缩）撞盘壁的交点与外法线 */
+function wallRay(r, x, y, dx, dy) {
+  var best = null;
+  function consider(t, nx, ny) { if (t > 0.01 && (!best || t < best.t)) best = { t: t, x: x + dx * t, y: y + dy * t, nx: nx, ny: ny }; }
+  var x0 = FIELD.x + r, x1 = FIELD.x + FIELD.w - r, y0 = FIELD.y + r, y1 = FIELD.y + FIELD.h - r;
+  if (dx < -1e-6) { var t = (x0 - x) / dx, yy = y + dy * t; if (yy >= FIELD.y + FIELD.r && yy <= FIELD.y + FIELD.h + 72) consider(t, -1, 0); }
+  if (dx > 1e-6)  { var t2 = (x1 - x) / dx, yy2 = y + dy * t2; if (yy2 >= FIELD.y + FIELD.r && yy2 <= FIELD.y + FIELD.h + 72) consider(t2, 1, 0); }
+  if (dy < -1e-6) { var t3 = (y0 - y) / dy, xx = x + dx * t3; if (xx >= FIELD.x + FIELD.r && xx <= FIELD.x + FIELD.w - FIELD.r) consider(t3, 0, -1); }
+  if (dy > 1e-6)  { var t4 = (y1 - y) / dy, xx2 = x + dx * t4; if (xx2 >= FIELD.x + FIELD.r && xx2 <= FIELD.x + FIELD.w - FIELD.r) consider(t4, 0, 1); }
+  if (r < FIELD.r) {  // 四个圆角弧
+    var R = FIELD.r - r;
+    CORNERS.forEach(function (c) {
+      var ox = x - c[0], oy = y - c[1], b = ox * dx + oy * dy, cc = ox * ox + oy * oy - R * R;
+      var disc = b * b - cc; if (disc < 0) return;
+      var tt = -b + Math.sqrt(disc); if (tt <= 0.01) return;
+      var px = x + dx * tt, py = y + dy * tt;
+      var inX = (c[0] < W / 2) ? px <= c[0] + 0.5 : px >= c[0] - 0.5;
+      var inY = (c[1] < H / 2) ? py <= c[1] + 0.5 : py >= c[1] - 0.5;
+      if (inX && inY) consider(tt, (px - c[0]) / R, (py - c[1]) / R);
+    });
+  }
+  return best;
+}
+/* 撞壁摩擦带转：切向滑动把 av 拉向滚动转速 -vt/r（n 为指向壁的外法线），
+   之后再回落到基础转速；只改绘制角速度，不碰碰撞半径与合并判定。 */
+function wallSpin(b, nx, ny) {
+  var vt = b.vx * -ny + b.vy * nx;
+  var target = Math.max(-1.6, Math.min(1.6, -vt / Math.max(14, b.r)));
+  b.av += (target - b.av) * 0.4; clampAv(b);
+}
+function constrainWall(b, silent) {
+  var r = ballR(b), cr = FIELD.r;
+  /* 扫掠撞壁：在位移段与盘壁的精确交点处按 WALL_REST 反弹，剩余行程走完。
+     与预览折线同源同式，折线尾巴与实际轨迹重合。 */
+  var px = b.px, py = b.py; b.px = null; b.py = null;
+  if (px != null && !b.grace) {
+    var mdx = b.x - px, mdy = b.y - py, mlen = Math.hypot(mdx, mdy);
+    var prevIn;
+    if (r > cr) prevIn = px >= FIELD.x + r - 0.01 && px <= FIELD.x + FIELD.w - r + 0.01 && py >= FIELD.y + r - 0.01 && py <= FIELD.y + FIELD.h - r + 0.01;
+    else {
+      var pcx = clamp(px, FIELD.x + cr, FIELD.x + FIELD.w - cr), pcy = clamp(py, FIELD.y + cr, FIELD.y + FIELD.h - cr);
+      prevIn = Math.hypot(px - pcx, py - pcy) <= cr - r + 0.01;
+    }
+    if (prevIn && mlen > 0.01) {
+      var hit = wallRay(r, px, py, mdx / mlen, mdy / mlen);
+      if (hit && hit.ny > 0.5) hit = null;   /* 底边框不是硬墙：可被挤出，靠边框弹簧+危险判定处理 */
+      if (hit && hit.t <= mlen + 0.01) {
+        var vn0 = b.vx * hit.nx + b.vy * hit.ny;
+        if (vn0 > 0) {
+          /* 法向按 WALL_REST 反弹、切向按 WALL_FRICTION 衰减（盘壁摩擦）；
+             预览折线用同一分解，折线仍是实际走线。 */
+          var remx = b.x - hit.x, remy = b.y - hit.y, rdot = remx * hit.nx + remy * hit.ny;
+          b.x = hit.x + (remx - rdot * hit.nx) * WALL_FRICTION - WALL_REST * rdot * hit.nx;
+          b.y = hit.y + (remy - rdot * hit.ny) * WALL_FRICTION - WALL_REST * rdot * hit.ny;
+          var vtx = (b.vx - vn0 * hit.nx) * WALL_FRICTION, vty = (b.vy - vn0 * hit.ny) * WALL_FRICTION;
+          b.vx = vtx - WALL_REST * vn0 * hit.nx;
+          b.vy = vty - WALL_REST * vn0 * hit.ny;
+          wallSpin(b, hit.nx, hit.ny);
+          if (!silent && vn0 > 150) { b.squash = Math.min(0.2, vn0 / 2800); SFX.bounce(vn0); }
+          return;
+        }
+      }
+    }
+  }
+  if (b.grace) {  // 刚发射：只钳左右与顶部，底部开口放行
+    b.x = clamp(b.x, FIELD.x + r, FIELD.x + FIELD.w - r);
+    if (b.y < FIELD.y + r) { b.y = FIELD.y + r; if (b.vy < 0) { b.vy = -b.vy * WALL_REST; b.vx *= WALL_FRICTION; wallSpin(b, 0, -1); } }
+    return;
+  }
+  if (r > cr) {
+    var minX = FIELD.x + r, maxX = FIELD.x + FIELD.w - r, minY = FIELD.y + r, maxY = FIELD.y + FIELD.h - r;
+    if (b.x < minX) { b.x = minX; if (b.vx < 0) { if (!silent && b.vx < -150) SFX.bounce(-b.vx); b.vx = -b.vx * WALL_REST; b.vy *= WALL_FRICTION; wallSpin(b, -1, 0); } }
+    if (b.x > maxX) { b.x = maxX; if (b.vx > 0) { if (!silent && b.vx > 150) SFX.bounce(b.vx); b.vx = -b.vx * WALL_REST; b.vy *= WALL_FRICTION; wallSpin(b, 1, 0); } }
+    if (b.y < minY) { b.y = minY; if (b.vy < 0) { if (!silent && b.vy < -150) SFX.bounce(-b.vy); b.vy = -b.vy * WALL_REST; b.vx *= WALL_FRICTION; wallSpin(b, 0, -1); } }
+    /* 底边不设墙：越过底边框由物理步进的边框弹簧托回、checkDanger 计时 */
+    return;
+  }
+  var cx = clamp(b.x, FIELD.x + cr, FIELD.x + FIELD.w - cr), cy = clamp(b.y, FIELD.y + cr, FIELD.y + FIELD.h - cr);
+  var dx = b.x - cx, dy = b.y - cy, dist = Math.hypot(dx, dy), maxDist = cr - r;
+  if (dist > maxDist && dist > 0.001) {
+    var nx = dx / dist, ny = dy / dist;
+    b.x = cx + nx * maxDist; b.y = cy + ny * maxDist;
+    var vn = b.vx * nx + b.vy * ny;
+    if (vn > 0) {
+      var wtx = (b.vx - vn * nx) * WALL_FRICTION, wty = (b.vy - vn * ny) * WALL_FRICTION;
+      b.vx = wtx - WALL_REST * vn * nx; b.vy = wty - WALL_REST * vn * ny;
+      wallSpin(b, nx, ny);
+      if (!silent && vn > 150) { b.squash = Math.min(0.2, vn / 2800); SFX.bounce(vn); }
+    }
+  }
+}
+/* 发射器禁区：天体不得停进发射口，沿椭圆外法线推出 */
+var LAUNCH_ZONE = { x: 210, y: 640, rx: 42, ry: 20 };   // 发射口禁区（边框下方），不侵占盘内堆积区
+function constrainLauncher(b) {
+  if (b.grace) return;
+  var r = ballR(b), a = LAUNCH_ZONE.rx + r * 0.7, c = LAUNCH_ZONE.ry + r * 0.7;
+  var dx = b.x - LAUNCH_ZONE.x, dy = b.y - LAUNCH_ZONE.y;
+  var q = (dx * dx) / (a * a) + (dy * dy) / (c * c);
+  if (q >= 1) return;
+  var f = Math.sqrt(q), nx, ny, depth;
+  if (f < 0.02) { nx = 0; ny = -1; depth = c * 0.9; }
+  else {
+    var gx = dx / (a * a * f), gy = dy / (c * c * f), gl = Math.hypot(gx, gy) || 1;
+    nx = gx / gl; ny = gy / gl; depth = (1 - f) / gl;
+    if (ny > 0.25) { var side = dx >= 0 ? 1 : -1; nx += side * 1.1; ny *= 0.2; var nl = Math.hypot(nx, ny); nx /= nl; ny /= nl; }
+  }
+  var move = Math.min(depth, 3);
+  b.x += nx * move; b.y += ny * move;
+  var vn = b.vx * nx + b.vy * ny;
+  if (vn < 0) { b.vx -= 1.3 * vn * nx; b.vy -= 1.3 * vn * ny; }
+}
+
+/* 四壁硬钳制：球心按半径内缩钳进盘面（圆角同步），是每步位置修正的最后一道，
+   保证渲染出来的天体本体不越出盘面四壁。grace（刚发射、还在进盘通道）只放行底部，
+   且下界钳在发射口，不许掉出画面。挤压钳制时吃掉向外速度分量，防抖动蓄能。 */
+function hardClampInside(b) {
+  var r = ballR(b);
+  var minX = FIELD.x + r, maxX = FIELD.x + FIELD.w - r, minY = FIELD.y + r;
+  /* 底边可越出：本体最多探出边框 capPen px（被挤出的可见深度），再深硬停防掉进发射区 */
+  var capPen = Math.min(34, r * 0.9 + 10);
+  var maxY = b.grace ? SPAWN.y + 6 : LINE_Y - r + capPen;
+  if (b.x < minX) { b.x = minX; if (b.vx < 0) b.vx = b.vx < -140 ? -b.vx * WALL_REST : 0; }
+  if (b.x > maxX) { b.x = maxX; if (b.vx > 0) b.vx = b.vx > 140 ? -b.vx * WALL_REST : 0; }
+  if (b.y < minY) { b.y = minY; if (b.vy < 0) b.vy = b.vy < -140 ? -b.vy * WALL_REST : 0; }
+  if (b.y > maxY) { b.y = maxY; if (b.vy > 0) b.vy = b.grace && b.vy > 140 ? -b.vy * WALL_REST : 0; }
+  if (r < FIELD.r && b.y <= FIELD.y + FIELD.h - r) {   // 圆角：球心不得进入角部禁区
+    var cx = Math.max(FIELD.x + FIELD.r, Math.min(FIELD.x + FIELD.w - FIELD.r, b.x));
+    var cy = Math.max(FIELD.y + FIELD.r, Math.min(FIELD.y + FIELD.h - FIELD.r, b.y));
+    var dx = b.x - cx, dy = b.y - cy, maxDist = FIELD.r - r;
+    var dist2 = dx * dx + dy * dy;
+    if (dist2 > maxDist * maxDist && dist2 > 0.00000001) {
+      var dist = Math.sqrt(dist2);
+      var nx = dx / dist, ny = dy / dist;
+      b.x = cx + nx * maxDist; b.y = cy + ny * maxDist;
+      var vn = b.vx * nx + b.vy * ny;
+      if (vn > 140) {
+        var tx = (b.vx - vn * nx) * WALL_FRICTION, ty = (b.vy - vn * ny) * WALL_FRICTION;
+        b.vx = tx - WALL_REST * vn * nx; b.vy = ty - WALL_REST * vn * ny;
+      } else if (vn > 0) { b.vx -= vn * nx; b.vy -= vn * ny; }
+    }
+  }
+}
+
+/* ---------------- 物理步进 ---------------- */
+var STEP = 1 / 120;   /* 120Hz 子步：最大球速单步位移约 6px，远小于最小天体直径，扫掠撞壁防穿透 */
+function physicsStep(dt) {
+  var i, j, b;
+  for (i = 0; i < G.balls.length; i++) {
+    b = G.balls[i];
+    b.vy -= 8 * dt;   /* 宇宙膨胀的微弱上浮 */
+    /* 底边框弹簧：本体探出边框越深、托回加速度越强（外加小天体更强的基础托力）。
+       单个天体撞向底边会被弹簧送回盘内；盘面挤满时堆积压力压得住弹簧，
+       天体持续探出边框，爆炸倒计时才走得完。 */
+    var pen = b.y + ballR(b) - LINE_Y;
+    if (pen > 0 && !b.grace) {
+      b.vy -= (pen * 70 + 50 * (14 / ballR(b))) * dt;
+      b.vy *= Math.exp(-(b.vy > 0 ? 11 : 3.8) * dt);   /* 边框阻尼：探出时吃掉冲量，不当蹦床 */
+    }
+    /* 盘面摩擦：高速飞行只吃基础阻尼（不拖慢发射），
+       速度降到 220 以下摩擦陡增，滚动/滑动很快停稳，堆积不乱滚。 */
+    var spd = Math.hypot(b.vx, b.vy);
+    var dampK = 0.95 + (spd < 220 ? 2.4 * (1 - spd / 220) : 0);
+    var damp = Math.exp(-dampK * dt);
+    b.vx *= damp; b.vy *= damp;
+    if (b.vx * b.vx + b.vy * b.vy < 196 && pen <= 2) { b.vx = 0; b.vy = 0; }
+    b.px = b.x; b.py = b.y;
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    /* 持续自转：angle 永远推进；av 被碰撞扰动后回落到基础转速 spin，绝不衰减到零 */
+    b.angle += b.av * dt;
+    b.av += (b.spin - b.av) * (1 - Math.exp(-0.55 * dt));
+    /* grace（发射进盘豁免）必须有出口：完全越过爆炸线、被挡回下落、在线下停稳、
+       或超时 1 秒，任一成立就结束豁免——否则被挤回的发射球会掉出盘底且永不计危险。 */
+    if (b.grace) {
+      var age = G.elapsed - b.born;
+      if (b.y + ballR(b) < LINE_Y - 6) b.grace = false;
+      else if (age > 1.0) b.grace = false;
+      else if (b.vy > 90 && b.y > LINE_Y) b.grace = false;
+      else if (age > 0.18 && b.y + ballR(b) > LINE_Y && Math.hypot(b.vx, b.vy) < 130) b.grace = false;
+    }
+    constrainWall(b, false);
+    constrainLauncher(b);
+  }
+  /* 球-球：分离 + 弹性冲量；同级接触触发合并（每步至多处理队列） */
+  var merges = [];
+  for (i = 0; i < G.balls.length; i++) for (j = i + 1; j < G.balls.length; j++) {
+    var a = G.balls[i], c = G.balls[j];
+    if (a.dead || c.dead) continue;
+    var dx = c.x - a.x, rr = a.r + c.r;
+    var reach = (a.lv === c.lv && a.lv >= 3) ? rr * 1.8 : rr + 1.5;  /* 宽相位剔除，引力范围 rr*1.76 保留 */
+    if (dx > reach || dx < -reach) continue;
+    var dy = c.y - a.y;
+    var d2 = dx * dx + dy * dy;
+    /* 同级引力：相近的同类天体互相吸引（等级越高越强），
+       帮大天体在拥挤盘面里找到彼此，也让合并有「吸过去」的爽感。 */
+    if (a.lv === c.lv && a.lv >= 3 && !a.grace && !c.grace && d2 < rr * rr * 3.1 && d2 > 0.0001) {
+      var gd = Math.sqrt(d2), gacc = (4 + a.lv * 8) * STEP;
+      a.vx += dx / gd * gacc; a.vy += dy / gd * gacc;
+      c.vx -= dx / gd * gacc; c.vy -= dy / gd * gacc;
+    }
+    if (d2 >= (rr + 1.5) * (rr + 1.5) || d2 < 0.0001) continue;
+    var dist = Math.sqrt(d2), nx = dx / dist, ny = dy / dist, overlap = rr - dist;
+    /* 全接触合并（咕嘟锅式）：任意两个同级天体只要接触（间距 ≤ 半径和+1.5 容差）
+       就合成，不看是发射球还是盘内静置、不用撞出重叠。dead 标记保证同帧
+       每颗球至多参与一次合并；新生球下一帧再判，连锁逐级发生、不死循环。
+       0.05s 出生保护只防同帧刚生成就被误判，静置接触 50ms 内照样合。 */
+    if (a.lv === c.lv && G.elapsed - Math.max(a.born, c.born) > 0.05) {
+      merges.push([a, c]); a.dead = c.dead = true; continue;
+    }
+    if (overlap <= 0) continue;
+    var ma = ballR(a) * ballR(a), mc = ballR(c) * ballR(c), mt = ma + mc;
+    a.x -= nx * overlap * (mc / mt); a.y -= ny * overlap * (mc / mt);
+    c.x += nx * overlap * (ma / mt); c.y += ny * overlap * (ma / mt);
+    var rvx = c.vx - a.vx, rvy = c.vy - a.vy, vn = rvx * nx + rvy * ny;
+    if (vn < 0) {
+      var imp = -(1 + BALL_REST) * vn / (1 / ma + 1 / mc);
+      a.vx -= imp / ma * nx; a.vy -= imp / ma * ny;
+      c.vx += imp / mc * nx; c.vy += imp / mc * ny;
+      var spin = (rvx * ny - rvy * nx) * 0.0045;   /* 擦碰改变转速/方向，之后回落到各自基础转速 */
+      a.av += spin; c.av -= spin; clampAv(a); clampAv(c);
+      if (vn < -260) { a.squash = Math.min(0.18, -vn / 3000); c.squash = a.squash; SFX.bounce(-vn * 0.8); }
+    }
+    /* 接触摩擦：贴着的天体相对滑动被持续吃掉（切向相对速度衰减约 7/s），
+       堆在一起不打滑、不乱滚；按 dt 缩放，不会粘连抖动。 */
+    var tx = -ny, ty = nx;
+    var vt = (c.vx - a.vx) * tx + (c.vy - a.vy) * ty;
+    var jf = -vt / (1 / ma + 1 / mc) * (1 - Math.exp(-7 * dt));
+    a.vx -= jf / ma * tx; a.vy -= jf / ma * ty;
+    c.vx += jf / mc * tx; c.vy += jf / mc * ty;
+  }
+  merges.forEach(function (pair) { doMerge(pair[0], pair[1]); });
+  if (merges.length) G.balls = G.balls.filter(function (x) { return !x.dead; });
+  /* 位置修正迭代：球间分离 → 发射器禁区 → 四壁硬钳制，最后一道必须是硬钳制。
+     拥挤挤压时分离与钳制互相顶，迭代 3 轮把越界量压到 0，渲染位置不穿墙。 */
+  for (var iter = 0; iter < 3; iter++) {
+    for (i = 0; i < G.balls.length; i++) for (j = i + 1; j < G.balls.length; j++) {
+      var p = G.balls[i], q = G.balls[j];
+      if (p.dead || q.dead) continue;
+      var ddx = q.x - p.x, rsum = p.r + q.r;
+      if (ddx > rsum || ddx < -rsum) continue;
+      var ddy = q.y - p.y;
+      var dd2 = ddx * ddx + ddy * ddy;
+      if (dd2 >= rsum * rsum || dd2 < 0.0001) continue;
+      var dd = Math.sqrt(dd2), nnx = ddx / dd, nny = ddy / dd, ov = rsum - dd;
+      var mp = p.r * p.r, mq = q.r * q.r, mm = mp + mq;
+      p.x -= nnx * ov * (mq / mm); p.y -= nny * ov * (mq / mm);
+      q.x += nnx * ov * (mp / mm); q.y += nny * ov * (mp / mm);
+    }
+    for (i = 0; i < G.balls.length; i++) { constrainLauncher(G.balls[i]); hardClampInside(G.balls[i]); }
+  }
+}
+
+function doMerge(a, c) {
+  var lv = a.lv + 1;
+  var mx = (a.x + c.x) / 2, my = (a.y + c.y) / 2;
+  var mvx = (a.vx + c.vx) / 2, mvy = (a.vy + c.vy) / 2;
+  G.combo = (G.comboTimer > 0) ? G.combo + 1 : 1;
+  G.comboTimer = 1.6;
+  G.maxCombo = Math.max(G.maxCombo, G.combo);
+  var unlockLv = Math.min(lv, BODIES.length - 1);   /* 合出新高级 → 图鉴点亮 */
+  if (unlockLv > save.unlocked) {
+    save.unlocked = unlockLv; persist();
+    showBanner("✦ 图鉴点亮 · " + FULL_NAME[unlockLv], 1500);
+  }
+  if (lv >= BODIES.length) {           // 两个可观测宇宙 → 奇点！
+    G.years = MAX_YEARS; G.maxLevel = BODIES.length - 1;
+    if (save.best < G.years) { save.best = G.years; persist(); }
+    updateHud();
+    spawnBurst(mx, my, "#ffffff", 90, 1.6); spawnBurst(mx, my, "#ffd166", 60, 1.2);
+    G.rings.push({ x: mx, y: my, r: 10, vr: 620, a: 1, color: "#ffe9a8" });
+    addFloater(mx, my - 30, "奇 点 ！", 34, "#ffe9a8");
+    endGame(true);
+    return;
+  }
+  var nb = makeBall(lv, mx, my, mvx * 0.6, mvy * 0.6 - 30);
+  /* 继承两颗母体的平均转速与方向（反向相消时仍保留基础转速，合出来就转） */
+  var inherited = (a.av + c.av) / 2;
+  nb.spin = SPIN[lv] * (inherited < -0.02 ? -1 : 1);
+  nb.av = Math.abs(inherited) > SPIN[lv] ? inherited : nb.spin * 1.6;
+  clampAv(nb);
+  nb.squash = -0.22;                   // 出生弹性（负=膨胀）
+  hardClampInside(nb);                 // 新生大球半径更大，中点可能贴墙，先钳进盘面
+  G.balls.push(nb);
+  G.maxLevel = Math.max(G.maxLevel, lv);
+  var gain = BODIES[lv].years * (1 + 0.15 * Math.min(G.combo - 1, 6));  /* 连击倍率封顶 ×1.9，防持续合并刷满年份 */
+  var yearsBefore = G.years;
+  if (G.state === "playing") {          /* 结算动画期间的连锁合并只出特效，不再涨年份 */
+    G.rawYears += gain;
+    G.years = yearsFromRaw(G.rawYears); /* 饱和映射，飘字显示实际增加的年份 */
+    if (G.years > save.best) { save.best = G.years; persist(); }  /* 最佳纪录实时更新，不等结算 */
+  }
+  spawnBurst(mx, my, BODIES[lv].color, 14 + lv * 5, 0.8 + lv * 0.12);
+  G.rings.push({ x: mx, y: my, r: ballR(nb) * 0.6, vr: 260 + lv * 40, a: 0.85, color: BODIES[lv].color });
+  if (G.years > yearsBefore) addFloater(mx, my - ballR(nb) - 8, "+" + fmtYears(G.years - yearsBefore) + "年", 15 + Math.min(10, lv * 1.6), "#ffd166");
+  if (lv >= 5) addFloater(mx, my + ballR(nb) + 16, FULL_NAME[lv] + "！", lv >= 9 ? 14 : 16, BODIES[lv].color);
+  SFX.merge(lv, G.combo);
+  buzz(lv >= 6 ? 45 : 18);
+  if (lv >= 7) G.shake = Math.max(G.shake, 3 + lv);
+  updateComboTag();
+  updateHud();
+}
+
+/* ---------------- 粒子 / 飘字 / 光环 ---------------- */
+function spawnBurst(x, y, color, n, power) {
+  for (var i = 0; i < n; i++) {
+    var a = Math.random() * 6.283, sp = (40 + Math.random() * 240) * (power || 1);
+    G.particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.5 + Math.random() * 0.7, t: 0, r: 1.4 + Math.random() * 2.6, color: color });
+  }
+}
+function addFloater(x, y, text, size, color) {
+  G.floaters.push({ x: clamp(x, 60, W - 60), y: y, text: text, size: size, color: color, t: 0 });
+}
+function updateFx(dt) {
+  G.particles = G.particles.filter(function (p) {
+    p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.exp(-2.2 * dt); p.vy *= Math.exp(-2.2 * dt);
+    return p.t < p.life;
+  });
+  G.floaters = G.floaters.filter(function (f) { f.t += dt; f.y -= 34 * dt; return f.t < 1.25; });
+  G.rings = G.rings.filter(function (r) { r.r += r.vr * dt; r.a -= dt * 1.5; return r.a > 0; });
+  G.balls.forEach(function (b) { b.squash *= Math.exp(-9 * dt); if (Math.abs(b.squash) < 0.004) b.squash = 0; });
+}
+
+/* ---------------- 游戏流程 ---------------- */
+function newGame() {
+  closeCodex();
+  G.bestAtStart = save.best;
+  G.balls = []; G.particles = []; G.floaters = []; G.rings = [];
+  G.years = 0; G.rawYears = 0; G.shownYears = 0; G.combo = 0; G.comboTimer = 0; G.maxCombo = 0;
+  G.maxLevel = 0; G.shots = 0; G.elapsed = 0; G.cooldown = 0; G.danger = 0; G.dangerBall = null;
+  G.aim = null; G.kbAim = false; G.aimAngle = -Math.PI / 2; G.shake = 0; G.flash = 0; G.hintDone = false;
+  G.current = randSpawn(); G.next = randSpawn();
+  G.state = "playing";
+  hideAll(); updateHud(); updateNext(); updateComboTag();
+}
+function hideAll() {
+  ["menu-screen", "pause-screen", "result-screen"].forEach(function (id) { $(id).classList.add("hidden"); });
+}
+function shoot(angle) {
+  if (G.state !== "playing" || G.cooldown > 0) return false;
+  var b = makeBall(G.current, SPAWN.x, SPAWN.y, Math.cos(angle) * SHOT_SPEED, Math.sin(angle) * SHOT_SPEED);
+  b.grace = true; b.av = b.spin * 2.4;   /* 带转进盘，之后回落到基础转速持续转 */
+  G.balls.push(b);
+  G.current = G.next; G.next = randSpawn();
+  G.cooldown = SHOT_COOLDOWN; G.shots++;
+  G.aim = null; G.kbAim = false; G.hintDone = true;
+  spawnBurst(SPAWN.x, SPAWN.y + 8, "#9db8ff", 7, 0.45);
+  SFX.shoot(); updateNext();
+  return true;
+}
+function endGame(win) {
+  if (G.state !== "playing") return;
+  G.state = "ending"; G.endWin = win; G.endTimer = win ? 1.9 : 1.5;
+  G.flash = win ? 1 : 0.75; G.shake = win ? 14 : 11;
+  var cx = win ? W / 2 : (G.dangerBall ? G.dangerBall.x : W / 2);
+  var cy = win ? 360 : LINE_Y;
+  ["#ffffff", "#ffd166", "#ff70a6", "#4da3ff", "#c77dff"].forEach(function (col, i) {
+    spawnBurst(cx + (Math.random() - 0.5) * 160, cy + (Math.random() - 0.5) * 120, col, 46, 1.5 - i * 0.12);
+  });
+  G.rings.push({ x: cx, y: cy, r: 16, vr: 780, a: 1, color: "#ffffff" });
+  G.rings.push({ x: cx, y: cy, r: 8, vr: 520, a: 0.9, color: "#ffd166" });
+  SFX.boom(win); buzz(win ? [60, 40, 120] : 160);
+}
+function showResult() {
+  G.state = "result";
+  var isBest = G.years > (G.bestAtStart || 0) && G.years > 0;   /* best 已实时更新，用开局值判新纪录 */
+  if (G.years > save.best) { save.best = G.years; persist(); }
+  var ev = nearestEvent(G.years);
+  var kick = $("result-kicker");
+  kick.textContent = G.endWin ? "✦ 奇 点 大 爆 炸 ✦" : "💥 爆 炸 了";
+  kick.className = G.endWin ? "win" : "";
+  $("result-years").innerHTML = "回到 " + fmtYears(G.years) + " <small>年前</small>";
+  $("event-when").textContent = "约 " + fmtYears(ev.y) + "年前 · 宇宙大事记";
+  $("event-what").textContent = ev.t;
+  $("event-why").textContent = ev.d;
+  var statMax = $("stat-max");
+  statMax.textContent = FULL_NAME[G.maxLevel];
+  statMax.style.fontSize = FULL_NAME[G.maxLevel].length >= 10 ? "11.5px" : (FULL_NAME[G.maxLevel].length >= 7 ? "13.5px" : "16px");
+  $("stat-combo").textContent = "×" + Math.max(1, G.maxCombo);
+  $("stat-shots").textContent = G.shots;
+  $("result-best").innerHTML = isBest
+    ? "<span class='new'>★ 新纪录！</span> 历史最佳 " + fmtYears(save.best) + "年前"
+    : "历史最佳 " + fmtYears(save.best) + "年前";
+  hideAll(); $("result-screen").classList.remove("hidden");
+  updateHud();
+}
+
+/* ---------------- HUD ---------------- */
+function updateHud() {
+  $("best-line").textContent = "最佳 " + fmtYears(Math.max(save.best, G.years)) + "年前";
+  $("max-body").textContent = FULL_NAME[G.maxLevel];
+  $("progress-bar").style.width = clamp(G.years / MAX_YEARS * 100, 0, 100) + "%";
+  updateChainStrip();
+}
+function updateNext() { /* 下一颗在发射区 canvas 绘制（drawLauncher），无 DOM 需更新 */ }
+function updateComboTag() {
+  var el = $("combo-tag");
+  if (G.combo >= 2 && G.comboTimer > 0) { el.textContent = "连击 ×" + G.combo; el.classList.add("show"); }
+  else el.classList.remove("show");
+}
+var bannerTimer = null;
+function showBanner(text, ms) {
+  var el = $("banner"); el.textContent = text; el.classList.add("show");
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(function () { el.classList.remove("show"); }, ms || 1600);
+}
+
+/* ---------------- 主循环 ---------------- */
+var lastTs = 0, acc = 0, warnCooldown = 0;
+function frame(ts) {
+  requestAnimationFrame(frame);
+  if (!lastTs) lastTs = ts;
+  var dt = Math.min(0.05, (ts - lastTs) / 1000); lastTs = ts;
+  tick(dt);
+  draw();
+}
+function tick(dt) {
+  G.time += dt;                       /* 图鉴打开时只走动画时钟，物理/危险/计时全暂停 */
+  if (codexOpen) return;
+  if (G.state === "playing" || G.state === "ending") {
+    if (G.state === "playing") {
+      G.elapsed += dt;
+      G.cooldown = Math.max(0, G.cooldown - dt);
+      if (G.comboTimer > 0) { G.comboTimer -= dt; if (G.comboTimer <= 0) { G.combo = 0; updateComboTag(); } }
+      checkDanger(dt);
+    } else {
+      G.endTimer -= dt;
+      if (G.endTimer <= 0) showResult();
+    }
+    acc += dt;
+    var guard = 0;
+    while (acc >= STEP && guard++ < 40) { physicsStep(STEP); acc -= STEP; }
+    if (guard >= 40) acc = 0;
+  } else if (G.state === "menu" || G.state === "result") {
+    /* 菜单/结算背景：天体照常自转 */
+    G.balls.forEach(function (b) { b.angle += b.av * dt; b.av += (b.spin - b.av) * (1 - Math.exp(-0.55 * dt)); });
+  }
+  updateFx(dt);
+  G.shake *= Math.exp(-5.5 * dt); if (G.shake < 0.05) G.shake = 0;
+  G.flash = Math.max(0, G.flash - dt * 1.6);
+  /* 年份数字滚动 */
+  if (Math.abs(G.shownYears - G.years) > 0.001) {
+    G.shownYears += (G.years - G.shownYears) * Math.min(1, dt * 7);
+    if (Math.abs(G.shownYears - G.years) < 0.01) G.shownYears = G.years;
+  }
+  var yTxt = fmtYears(G.shownYears);
+  if (yTxt !== tick._yTxt) { tick._yTxt = yTxt; $("years-num").textContent = yTxt; }
+  var eTxt = eraLabel(G.shownYears);
+  if (eTxt !== tick._eTxt) { tick._eTxt = eTxt; $("era-label").textContent = eTxt; }
+}
+function checkDanger(dt) {
+  /* 判定：本体探出盘面底部边框超过 1.5px（容差防贴边误报），或越出左/右/顶壁，
+     都计危险；不设速度豁免。仅保留 0.25s 出生保护，2 秒倒计时规格不变。
+     发射天体 grace 期间穿过底边不计，被挤出底边（grace 已结束）才计。 */
+  var culprit = null, worst = -1e9;
+  for (var i = 0; i < G.balls.length; i++) {
+    var b = G.balls[i];
+    if (b.grace || G.elapsed - b.born < 0.25) continue;
+    var r = ballR(b);
+    var pen = b.y + r - LINE_Y;
+    var outside = Math.max(FIELD.x - (b.x - r), (b.x + r) - (FIELD.x + FIELD.w),
+                           FIELD.y - (b.y - r));
+    var sev = Math.max(pen > 1.5 ? pen : -1e9, outside > 1 ? outside + 40 : -1e9);
+    if (sev > 0 && sev > worst) { worst = sev; culprit = b; }
+  }
+  G.dangerBall = culprit;
+  if (culprit) {
+    var before = G.danger;
+    G.danger += dt;
+    warnCooldown -= dt;
+    if (before === 0) { showBanner("⚠ 越过底边框！快合并自救", 1500); }
+    if (warnCooldown <= 0) { SFX.warn(); buzz(30); warnCooldown = 0.55; }
+    if (G.danger >= DANGER_TIME) endGame(false);
+  } else {
+    G.danger = Math.max(0, G.danger - dt * 0.9);
+  }
+}
+
+/* ============================================================
+   绘制
+   ============================================================ */
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function circ(x, y, r) { ctx.beginPath(); ctx.arc(x, y, Math.max(0.1, r), 0, 6.2832); }
+function ell(x, y, rx, ry, rot) { ctx.beginPath(); ctx.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), rot || 0, 0, 6.2832); }
+
+function draw() {
+  ctx.save();
+  if (G.shake > 0) ctx.translate((Math.random() - 0.5) * G.shake, (Math.random() - 0.5) * G.shake);
+  /* 深空底 */
+  ctx.fillStyle = "#070b1e"; ctx.fillRect(-16, -16, W + 32, H + 32);
+  nebulas.forEach(function (n) {
+    var g = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, n.r);
+    g.addColorStop(0, "rgba(" + n.c + "," + n.a + ")"); g.addColorStop(1, "rgba(" + n.c + ",0)");
+    ctx.fillStyle = g; circ(n.x, n.y, n.r); ctx.fill();
+  });
+  stars.forEach(function (s) {
+    var a = 0.35 + 0.65 * Math.abs(Math.sin(G.time * s.sp + s.tw));
+    ctx.globalAlpha = a; ctx.fillStyle = "#dfe8ff"; circ(s.x, s.y, s.r); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  drawField();
+  /* 天体按大小排序，大在下小在上；盘内天体裁剪到盘面圆角矩形内，
+     日冕/光晕/标签等超出碰撞圆的画面也不越出盘面边缘。
+     grace 球还在发射通道里（盘面下方），不裁剪。 */
+  var sorted = G.balls.slice().sort(function (a, b) { return b.lv - a.lv; });
+  ctx.save();
+  /* 裁剪框向下延展 46px：被挤出底边的本体要看得见探出边框，左右/顶仍裁齐 */
+  rr(FIELD.x, FIELD.y, FIELD.w, FIELD.h + 46, FIELD.r); ctx.clip();
+  sorted.forEach(function (b) { if (!b.grace) drawBall(b); });
+  ctx.restore();
+  sorted.forEach(function (b) { if (b.grace) drawBall(b); });
+  drawBorder();
+  if (G.state === "playing") { drawAim(); drawLauncher(); }
+  if (G.state === "menu" || G.state === "paused" || G.state === "result") drawLauncher();
+
+  /* 粒子 / 光环 / 飘字 */
+  G.rings.forEach(function (r) {
+    ctx.globalAlpha = Math.max(0, r.a); ctx.strokeStyle = r.color; ctx.lineWidth = 3;
+    circ(r.x, r.y, r.r); ctx.stroke();
+  });
+  ctx.globalAlpha = 1;
+  G.particles.forEach(function (p) {
+    ctx.globalAlpha = Math.max(0, 1 - p.t / p.life); ctx.fillStyle = p.color;
+    circ(p.x, p.y, p.r); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  G.floaters.forEach(function (f) {
+    ctx.globalAlpha = Math.max(0, 1 - f.t / 1.25);
+    ctx.font = "900 " + f.size + "px 'PingFang SC','Microsoft YaHei',sans-serif";
+    ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(4,6,18,.85)";
+    ctx.strokeText(f.text, f.x, f.y); ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y);
+  });
+  ctx.globalAlpha = 1;
+  if (G.flash > 0) { ctx.fillStyle = "rgba(255,246,220," + (G.flash * 0.85) + ")"; ctx.fillRect(-16, -16, W + 32, H + 32); }
+  ctx.restore();
+}
+
+function drawField() {
+  /* 盘面底：深蓝星空面（星野/星云在 draw() 已铺底），细边框在天体之后描（drawBorder） */
+  rr(FIELD.x, FIELD.y, FIELD.w, FIELD.h, FIELD.r);
+  ctx.fillStyle = "rgba(10,16,42,.62)"; ctx.fill();
+}
+
+function drawBorder() {
+  /* 盘面边框就是爆炸线：平时整框同色细线，不另画警戒横线；
+     危险时只有底部边框变红闪烁，边框旁小字报倒计时。 */
+  var danger = G.danger > 0;
+  rr(FIELD.x, FIELD.y, FIELD.w, FIELD.h, FIELD.r);
+  ctx.lineWidth = 1.6; ctx.strokeStyle = "#33477e"; ctx.stroke();
+  if (!danger) return;
+  var blink = Math.sin(G.time * 14) > -0.2;
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = blink ? "#ff3355" : "#ff8fa3";
+  ctx.lineWidth = 3.2;
+  ctx.shadowColor = "rgba(255,50,80,.85)"; ctx.shadowBlur = 12;
+  ctx.beginPath();
+  ctx.moveTo(FIELD.x + FIELD.r, LINE_Y);
+  ctx.lineTo(FIELD.x + FIELD.w - FIELD.r, LINE_Y);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  var label = "越过底边框 · " + Math.max(0, DANGER_TIME - G.danger).toFixed(1) + "s";
+  ctx.font = "900 11.5px 'PingFang SC','Microsoft YaHei',sans-serif";
+  var tw = ctx.measureText(label).width + 16;
+  rr(W / 2 - tw / 2, LINE_Y + 7, tw, 20, 10);
+  ctx.fillStyle = "#c9183c"; ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(label, W / 2, LINE_Y + 17.5);
+  ctx.restore();
+}
+
+function drawLauncher() {
+  var r = BODIES[G.current].r;
+  var ready = G.state === "playing" && G.cooldown <= 0;
+  var grow = G.state === "playing" ? clamp(1 - G.cooldown / SHOT_COOLDOWN, 0.25, 1) : 1;
+  var bob = Math.sin(G.time * 2.4) * 1.6;
+  var cy = SPAWN.y + bob;
+  /* 发射区横向基准线（淡） */
+  ctx.save();
+  ctx.strokeStyle = "rgba(110,140,230,.20)"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(24, LAUNCH.y); ctx.lineTo(W - 24, LAUNCH.y); ctx.stroke();
+  /* 弧形托座：当前天体坐在半圆弧里 */
+  var cradleR = Math.max(30, r * grow + 7);
+  var pulse = 0.5 + 0.5 * Math.sin(G.time * 3.2);
+  ctx.strokeStyle = "rgba(125,211,252," + (0.45 + pulse * 0.35) + ")";
+  ctx.lineWidth = 2.4; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.arc(LAUNCH.x, cy, cradleR, Math.PI * 0.12, Math.PI * 0.88); ctx.stroke();
+  ctx.strokeStyle = "rgba(125,211,252,.18)"; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.arc(LAUNCH.x, cy, cradleR + 3, Math.PI * 0.2, Math.PI * 0.8); ctx.stroke();
+  ctx.restore();
+  /* 待发射天体（冷却中长入） */
+  if (G.state !== "result") {
+    ctx.save();
+    ctx.globalAlpha = ready || G.state !== "playing" ? 1 : 0.55;
+    drawBody(G.current, LAUNCH.x, cy, r * grow, G.time * SPIN[G.current] * 1.3, 7);
+    ctx.restore();
+  }
+  /* 左：发射区 · 名称 (Lv.N) */
+  ctx.save();
+  ctx.font = "800 12.5px 'PingFang SC','Microsoft YaHei',sans-serif";
+  ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  ctx.fillStyle = "#c3cffb";
+  ctx.fillText("发射区 · " + BODIES[G.current].name + " (Lv." + (G.current + 1) + ")", 16, 690);
+  /* 右：下个预览（小天体旋转 + 名称） */
+  var nr = Math.min(19, BODIES[G.next].r * 0.58);
+  drawBody(G.next, 366, 638, nr, G.time * SPIN[G.next] * 1.3, 11);
+  ctx.textAlign = "center";
+  ctx.font = "800 11px 'PingFang SC','Microsoft YaHei',sans-serif";
+  ctx.fillStyle = "#93a5d8";
+  ctx.fillText("下个", 366, 668);
+  ctx.font = "900 12px 'PingFang SC','Microsoft YaHei',sans-serif";
+  ctx.fillStyle = BODIES[G.next].color;
+  ctx.fillText(BODIES[G.next].name, 366, 688);
+  /* 首射提示（发射过一次后消失） */
+  if (G.state === "playing" && !G.hintDone) {
+    ctx.globalAlpha = 0.65 + 0.35 * Math.sin(G.time * 3);
+    ctx.font = "800 12px 'PingFang SC','Microsoft YaHei',sans-serif";
+    ctx.fillStyle = "#c3cffb";
+    ctx.fillText("按住拖动瞄准 · 松手发射", W / 2, 600);
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+
+/* 瞄准预览：按住才出，穿天体，碰壁按 WALL_REST 折一次淡折线，无圈无框 */
+function drawAim() {
+  if (!G.aim && !G.kbAim) return;
+  var angle = G.aim ? G.aim.angle : G.aimAngle;
+  var r = BODIES[G.current].r;
+  if (G.aim && G.aim.cancel) {
+    ctx.save();
+    ctx.strokeStyle = "#ff3355"; ctx.lineWidth = 4; ctx.lineCap = "round";
+    var cx = LAUNCH.x, cy = SPAWN.y;
+    ctx.beginPath();
+    ctx.moveTo(cx - 16, cy - 16); ctx.lineTo(cx + 16, cy + 16);
+    ctx.moveTo(cx + 16, cy - 16); ctx.lineTo(cx - 16, cy + 16);
+    ctx.stroke();
+    ctx.font = "900 14px 'PingFang SC','Microsoft YaHei',sans-serif";
+    ctx.textAlign = "center"; ctx.fillStyle = "#ff8fa3";
+    ctx.fillText("松手取消", cx, cy - 30);
+    ctx.restore();
+    return;
+  }
+  var dx = Math.cos(angle), dy = Math.sin(angle);
+  var hit = wallRay(r, SPAWN.x, SPAWN.y, dx, dy);
+  if (!hit) return;
+  ctx.save();
+  /* 主射线点列 */
+  var step = 17, n = Math.floor(hit.t / step);
+  for (var i = 1; i <= n; i++) {
+    var t = i * step, fade = 1 - (t / hit.t) * 0.45;
+    ctx.globalAlpha = 0.92 * fade; ctx.fillStyle = "#cfe0ff";
+    circ(SPAWN.x + dx * t, SPAWN.y + dy * t, 3.1); ctx.fill();
+  }
+  /* 反弹折线：法向 -WALL_REST·(d·n)n + 切向 WALL_FRICTION 倍，与物理撞壁同式 */
+  var dot = dx * hit.nx + dy * hit.ny;
+  var rx = (dx - dot * hit.nx) * WALL_FRICTION - WALL_REST * dot * hit.nx;
+  var ry = (dy - dot * hit.ny) * WALL_FRICTION - WALL_REST * dot * hit.ny;
+  var rl = Math.hypot(rx, ry) || 1; rx /= rl; ry /= rl;
+  var hit2 = wallRay(r, hit.x + rx * 2, hit.y + ry * 2, rx, ry);
+  var len2 = Math.min(150, hit2 ? hit2.t : 150);
+  for (var j = 1; j * step <= len2; j++) {
+    ctx.globalAlpha = 0.5 * (1 - (j * step) / len2);
+    ctx.fillStyle = "#9db8ff";
+    circ(hit.x + rx * j * step, hit.y + ry * j * step, 2.5); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawBall(b) {
+  var r = ballR(b);
+  var sq = b.squash || 0;
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  if (sq) ctx.scale(1 + sq, 1 - sq);
+  /* 危险天体红晕 */
+  if (G.dangerBall === b) {
+    ctx.strokeStyle = "rgba(255,51,85," + (0.55 + 0.4 * Math.sin(G.time * 14)) + ")";
+    ctx.lineWidth = 3; circ(0, 0, r + 5); ctx.stroke();
+  }
+  drawBody(b.lv, 0, 0, r, b.angle, b.seed);
+  ctx.restore();
+  /* 名称标签：无框纯文字（Mac 版画法），深色描边保可读，永远正向不随转 */
+  if (b.lv >= 1 || r >= 17) {
+    var name = BODIES[b.lv].name;
+    ctx.font = "800 " + (name.length >= 7 ? 10.5 : (b.lv >= 6 ? 13 : 11)) + "px 'PingFang SC','Microsoft YaHei',sans-serif";
+    var ly = b.y + r - 6;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(4,6,18,.88)"; ctx.lineJoin = "round";
+    ctx.strokeText(name, b.x, ly);
+    ctx.fillStyle = "#fff"; ctx.fillText(name, b.x, ly);
+  }
+}
+
+/* ---------- 12 级手绘天体（Mac 版《溯时宇宙》图鉴风格） ----------
+   无外框、细线条、透底星云：高级天体边缘透明渐隐、融于星空，
+   不再把内容填满碰撞圆。图鉴与盘面共用同一套 drawBody，
+   angle 驱动自转/公转/旋臂旋转，G.time 驱动闪烁与脉动；
+   半径/物理/积分不变，名称标签在 drawBall 里正向绘制、不随转。 */
+function hash01(n) { var v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); }
+function softGlow(cx, cy, rad, rgb, a) {
+  var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(0.1, rad));
+  g.addColorStop(0, "rgba(" + rgb + "," + a + ")");
+  g.addColorStop(0.55, "rgba(" + rgb + "," + (a * 0.42) + ")");
+  g.addColorStop(1, "rgba(" + rgb + ",0)");
+  ctx.fillStyle = g; circ(cx, cy, rad); ctx.fill();
+}
+function dot(x, y, rad, color, alpha) {
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  ctx.fillStyle = color; circ(x, y, rad); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+function spark(x, y, size, color, alpha) {
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(x - size, y); ctx.lineTo(x + size, y);
+  ctx.moveTo(x, y - size); ctx.lineTo(x, y + size);
+  ctx.stroke(); ctx.globalAlpha = 1;
+}
+/* 独立小星系：亮核 + 两条旋臂星点，tilt 压扁成倾斜盘面 */
+function miniGalaxy(cx, cy, rad, rot, tilt, color, phase) {
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot); ctx.scale(1, tilt);
+  softGlow(0, 0, rad * 1.25, "210,200,255", 0.20);
+  for (var arm = 0; arm < 2; arm++) {
+    for (var k = 0; k < 20; k++) {
+      var t = k / 19, ang = arm * Math.PI + phase + t * 3.1;
+      var rr2 = rad * (0.14 + t * 0.86);
+      var fade = 1 - t * 0.72;
+      dot(Math.cos(ang) * rr2, Math.sin(ang) * rr2,
+          Math.max(0.7, rad * 0.085 * (1 - t * 0.5)),
+          k % 4 === 0 ? "#ffffff" : color, 0.28 + 0.62 * fade);
+    }
+  }
+  softGlow(0, 0, rad * 0.52, "255,242,214", 0.85);
+  dot(0, 0, Math.max(1.1, rad * 0.10), "#fffbe8", 0.95);
+  ctx.restore();
+}
+function drawBody(lv, x, y, r, angle, seed) {
+  ctx.save(); ctx.translate(x, y);
+  if (lv === 0) {           /* 月球：银灰球面 + 环形山随自转，光影固定 */
+    softGlow(0, 0, r * 1.28, "190,205,235", 0.20);
+    var mg = ctx.createRadialGradient(-r * 0.38, -r * 0.38, r * 0.15, 0, 0, r);
+    mg.addColorStop(0, "#f2f4f8"); mg.addColorStop(0.55, "#c7cedd"); mg.addColorStop(1, "#8e99b0");
+    circ(0, 0, r); ctx.fillStyle = mg; ctx.fill();
+    ctx.save(); circ(0, 0, r); ctx.clip(); ctx.rotate(angle);
+    [[-0.34,-0.18,0.30],[0.30,0.30,0.24],[0.44,-0.40,0.16],[-0.08,0.48,0.15],
+     [0.06,-0.56,0.12],[-0.60,0.28,0.11],[0.62,0.06,0.10],[-0.52,-0.52,0.10]].forEach(function (p) {
+      ell(p[0] * r, p[1] * r, p[2] * r, p[2] * r * 0.82, p[0]);
+      ctx.fillStyle = "rgba(130,142,165,.55)"; ctx.fill();
+      ctx.strokeStyle = "rgba(248,250,255,.65)"; ctx.lineWidth = Math.max(0.8, r * 0.045); ctx.stroke();
+      ell(p[0] * r - p[2] * r * 0.25, p[1] * r - p[2] * r * 0.25, p[2] * r * 0.45, p[2] * r * 0.34, p[0]);
+      ctx.fillStyle = "rgba(105,118,142,.45)"; ctx.fill();
+    });
+    ctx.restore();
+    var msh = ctx.createRadialGradient(-r * 0.45, -r * 0.45, r * 0.2, 0, 0, r * 1.3);
+    msh.addColorStop(0, "rgba(255,255,255,.28)"); msh.addColorStop(0.62, "rgba(255,255,255,0)");
+    msh.addColorStop(1, "rgba(24,34,64,.42)");
+    ctx.save(); circ(0, 0, r); ctx.clip(); ctx.fillStyle = msh; ctx.fillRect(-r, -r, r * 2, r * 2); ctx.restore();
+  } else if (lv === 1) {    /* 地球：蓝水球 + 大陆 + 云层随自转 */
+    softGlow(0, 0, r * 1.32, "80,160,255", 0.30);
+    var eg = ctx.createRadialGradient(-r * 0.4, -r * 0.4, r * 0.15, 0, 0, r);
+    eg.addColorStop(0, "#7cc8ff"); eg.addColorStop(0.55, "#2b84e8"); eg.addColorStop(1, "#1550a8");
+    circ(0, 0, r); ctx.fillStyle = eg; ctx.fill();
+    ctx.save(); circ(0, 0, r); ctx.clip(); ctx.rotate(angle);
+    ctx.fillStyle = "#35b06a";
+    [[-0.42,-0.30,0.40,0.29],[0.30,0.04,0.44,0.33],[-0.04,0.56,0.30,0.21],
+     [0.52,-0.52,0.25,0.19],[-0.62,0.34,0.20,0.15]].forEach(function (p) {
+      ell(p[0] * r, p[1] * r, p[2] * r, p[3] * r, p[0] * 1.4); ctx.fill();
+      ell(p[0] * r + p[2] * r * 0.45, p[1] * r + p[3] * r * 0.5, p[2] * r * 0.5, p[3] * r * 0.55, -p[0]);
+      ctx.fillStyle = "#57c47e"; ctx.fill(); ctx.fillStyle = "#35b06a";
+    });
+    ctx.fillStyle = "rgba(232,201,106,.8)";
+    ell(0.30 * r, 0.02 * r, 0.18 * r, 0.13 * r, 0.4); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.82)";
+    [[-0.32,0.08,0.44],[0.36,-0.34,0.38],[0.04,0.40,0.32],[-0.10,-0.58,0.30]].forEach(function (p) {
+      ell(p[0] * r, p[1] * r, p[2] * r, p[2] * r * 0.30, -0.32); ctx.fill();
+      ell(p[0] * r + p[2] * r * 0.5, p[1] * r + p[2] * r * 0.18, p[2] * r * 0.55, p[2] * r * 0.22, -0.32); ctx.fill();
+    });
+    ctx.restore();
+    ctx.save(); circ(0, 0, r); ctx.clip();
+    ctx.fillStyle = "rgba(255,255,255,.92)";
+    ell(0, -0.93 * r, 0.52 * r, 0.18 * r); ctx.fill();
+    ell(0, 0.95 * r, 0.58 * r, 0.16 * r); ctx.fill();
+    var esh = ctx.createRadialGradient(-r * 0.45, -r * 0.45, r * 0.2, 0, 0, r * 1.3);
+    esh.addColorStop(0, "rgba(255,255,255,.30)"); esh.addColorStop(0.6, "rgba(255,255,255,0)");
+    esh.addColorStop(1, "rgba(4,18,56,.48)");
+    ctx.fillStyle = esh; ctx.fillRect(-r, -r, r * 2, r * 2);
+    ctx.restore();
+    ctx.strokeStyle = "rgba(150,215,255,.55)"; ctx.lineWidth = Math.max(0.9, r * 0.05);
+    circ(0, 0, r * 0.99); ctx.stroke();
+  } else if (lv === 2) {    /* 太阳：炽热光球 + 日珥环 + 日冕 */
+    var flick = 1 + 0.045 * Math.sin(G.time * 5 + seed);
+    softGlow(0, 0, r * 1.55 * flick, "255,150,30", 0.42);
+    softGlow(0, 0, r * 1.18, "255,190,60", 0.45);
+    /* 日珥：伸出光球边缘的弧形火环，随自转 */
+    ctx.save(); ctx.rotate(angle); ctx.lineCap = "round";
+    for (var pi = 0; pi < 8; pi++) {
+      var pa = pi / 8 * 6.283 + hash01(seed + pi) * 0.5;
+      var plen = r * (0.20 + 0.16 * hash01(seed * 2 + pi * 3)) * (1 + 0.18 * Math.sin(G.time * 4 + pi * 2.2 + seed));
+      var bx = Math.cos(pa) * r * 0.94, by = Math.sin(pa) * r * 0.94;
+      var ex = Math.cos(pa + 0.34) * r * 0.94, ey = Math.sin(pa + 0.34) * r * 0.94;
+      var mx2 = Math.cos(pa + 0.17) * (r + plen), my2 = Math.sin(pa + 0.17) * (r + plen);
+      ctx.strokeStyle = "rgba(255,110,20,.34)"; ctx.lineWidth = Math.max(2.4, r * 0.15);
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(mx2, my2, ex, ey); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,190,70,.85)"; ctx.lineWidth = Math.max(1.1, r * 0.055);
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(mx2, my2, ex, ey); ctx.stroke();
+    }
+    ctx.restore();
+    var sg = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.12, 0, 0, r);
+    sg.addColorStop(0, "#fff8d8"); sg.addColorStop(0.45, "#ffd23e");
+    sg.addColorStop(0.8, "#ff9500"); sg.addColorStop(1, "#f96d00");
+    circ(0, 0, r); ctx.fillStyle = sg; ctx.fill();
+    ctx.save(); circ(0, 0, r); ctx.clip(); ctx.rotate(angle * 0.8);
+    for (var gi = 0; gi < 26; gi++) {           /* 米粒组织 */
+      var ga = hash01(seed + gi * 7) * 6.283, gr = r * Math.sqrt(hash01(seed * 3 + gi * 11)) * 0.9;
+      dot(Math.cos(ga) * gr, Math.sin(ga) * gr, Math.max(0.8, r * 0.07),
+          gi % 3 === 0 ? "#fff3b0" : "#ff8c1a", 0.35 + 0.3 * Math.abs(Math.sin(G.time * 3 + gi)));
+    }
+    ctx.fillStyle = "rgba(205,80,0,.38)";
+    [[-0.30,0.24,0.19],[0.42,-0.16,0.14],[0.04,0.54,0.11]].forEach(function (p) {
+      ell(p[0] * r, p[1] * r, p[2] * r, p[2] * r * 0.7, 0.3); ctx.fill();
+    });
+    ctx.restore();
+  } else if (lv === 3) {    /* 太阳系：金色核心太阳 + 三条倾斜椭圆轨道 + 运动行星（细线条） */
+    softGlow(0, 0, r * 0.62, "255,190,80", 0.34);
+    ctx.save(); ctx.rotate(-0.30);
+    var orbits = [0.40, 0.67, 0.95], tiltY = 0.52;
+    orbits.forEach(function (o, i) {
+      ctx.strokeStyle = "rgba(255,226,170," + (0.62 - i * 0.13) + ")";
+      ctx.lineWidth = Math.max(0.9, r * 0.038);
+      ell(0, 0, r * o, r * o * tiltY); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,190,90,.16)"; ctx.lineWidth = Math.max(2.2, r * 0.09);
+      ell(0, 0, r * o, r * o * tiltY); ctx.stroke();
+    });
+    /* 行星沿椭圆轨道运动：内快外慢（angle 驱动，盘面/图鉴都在公转） */
+    var planets = [
+      { o: 0, sp: 2.6, ph: 0.4, c: "#ff8a70", s: 0.075 },
+      { o: 0, sp: 2.6, ph: 3.6, c: "#7cc4ff", s: 0.085 },
+      { o: 1, sp: 1.65, ph: 2.1, c: "#ffd166", s: 0.105 },
+      { o: 1, sp: 1.65, ph: 5.4, c: "#f2d492", s: 0.090 },
+      { o: 2, sp: 1.0, ph: 1.2, c: "#e8a56b", s: 0.125 },
+      { o: 2, sp: 1.0, ph: 4.5, c: "#8fd8ff", s: 0.095 }
+    ];
+    planets.forEach(function (p) {
+      var t = angle * p.sp + seed + p.ph;
+      var px = Math.cos(t) * r * orbits[p.o], py = Math.sin(t) * r * orbits[p.o] * tiltY;
+      var pr = Math.max(1.8, r * p.s);
+      softGlow(px, py, pr * 2.1, "255,230,190", 0.30);
+      dot(px, py, pr, p.c, 0.96);
+      dot(px - pr * 0.35, py - pr * 0.35, pr * 0.34, "#ffffff", 0.85);
+    });
+    ctx.restore();
+    /* 中心太阳（画在轨道之上） */
+    softGlow(0, 0, r * 0.42, "255,205,90", 0.75);
+    var cg = ctx.createRadialGradient(-r * 0.05, -r * 0.05, r * 0.02, 0, 0, r * 0.19);
+    cg.addColorStop(0, "#fffbe0"); cg.addColorStop(0.6, "#ffc93e"); cg.addColorStop(1, "#ff9500");
+    circ(0, 0, r * 0.19); ctx.fillStyle = cg; ctx.fill();
+  } else if (lv === 4) {    /* 本地泡：清晰泡壁（青/粉/紫）融入细线风格，腔内近邻恒星 */
+    ctx.save(); ctx.rotate(angle);
+    var shellR = function (th) {
+      return r * (0.86 + 0.05 * Math.sin(3 * th + seed) + 0.034 * Math.sin(5 * th + seed * 2.1)
+                  + 0.02 * Math.sin(8 * th + seed * 0.7));
+    };
+    var cav = ctx.createRadialGradient(-r * 0.16, -r * 0.16, r * 0.08, 0, 0, r);
+    cav.addColorStop(0, "rgba(22,70,118,.52)");
+    cav.addColorStop(0.66, "rgba(16,52,96,.42)");
+    cav.addColorStop(0.88, "rgba(40,120,170,.22)");
+    cav.addColorStop(1, "rgba(80,200,240,0)");
+    ctx.fillStyle = cav; circ(0, 0, r); ctx.fill();
+    for (var qi = 0; qi < 6; qi++) {            /* 壳外星云云絮 */
+      var qa = seed * 1.3 + qi * 1.13, qr = shellR(qa) + r * 0.04;
+      softGlow(Math.cos(qa) * qr, Math.sin(qa) * qr, r * 0.22,
+               qi % 3 === 0 ? "255,160,200" : "100,210,255", 0.26);
+    }
+    ctx.lineCap = "round";
+    [[0.68,0.4,2.5,"160,235,255",0.5],[0.60,3.4,5.3,"255,185,215",0.42],
+     [0.74,4.6,6.4,"175,242,255",0.46]].forEach(function (arc) {
+      ctx.strokeStyle = "rgba(" + arc[3] + "," + arc[4] + ")";
+      ctx.lineWidth = Math.max(1, r * 0.028);
+      ctx.beginPath(); ctx.arc(0, 0, r * arc[0], arc[1] + seed * 0.4, arc[2] + seed * 0.4); ctx.stroke();
+    });
+    for (var si = 0; si < 24; si++) {           /* 腔内锐星 */
+      var sa = seed * 2 + si * 2.399, sr = r * Math.sqrt((si + 0.5) / 24) * 0.74;
+      if (sr < r * 0.15) continue;
+      var sx = Math.cos(sa) * sr, sy = Math.sin(sa) * sr;
+      dot(sx, sy, si % 5 === 0 ? Math.max(1.5, r * 0.045) : Math.max(0.9, r * 0.028),
+          si % 4 === 0 ? "#ffe3ae" : (si % 3 === 0 ? "#bdf1ff" : "#ffffff"),
+          0.7 + 0.3 * Math.abs(Math.sin(G.time * 1.8 + si * 1.7)));
+      if (si % 7 === 0) spark(sx, sy, r * 0.10, "rgba(255,255,255,.8)", 0.8);
+    }
+    softGlow(0, 0, r * 0.32, "190,235,255", 0.55);   /* 中心太阳 */
+    spark(0, 0, r * 0.19, "rgba(255,242,195,.9)", 0.9);
+    dot(0, 0, Math.max(2.2, r * 0.072), "#fffbe8", 1);
+    var SEG = 48;                               /* 泡壁：分段明暗，青-粉-紫交替 */
+    for (var pass = 0; pass < 3; pass++) {
+      for (var ei = 0; ei < SEG; ei++) {
+        var t0 = ei / SEG * 6.2832, t1 = (ei + 1.15) / SEG * 6.2832;
+        var glow = 0.55 + 0.45 * Math.sin(seed * 3 + ei * 1.31);
+        var scol = ei % 9 < 2 ? "255,165,205" : (ei % 13 < 2 ? "195,175,255" : "130,228,255");
+        if (pass === 0) { ctx.strokeStyle = "rgba(" + scol + "," + (0.16 * glow) + ")"; ctx.lineWidth = r * 0.15; }
+        else if (pass === 1) { ctx.strokeStyle = "rgba(" + scol + "," + (0.62 * glow) + ")"; ctx.lineWidth = Math.max(1.8, r * 0.062); }
+        else { ctx.strokeStyle = "rgba(238,253,255," + (0.55 + 0.45 * glow) + ")"; ctx.lineWidth = Math.max(1.1, r * 0.030); }
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(t0) * shellR(t0), Math.sin(t0) * shellR(t0));
+        ctx.lineTo(Math.cos(t1) * shellR(t1), Math.sin(t1) * shellR(t1));
+        ctx.stroke();
+      }
+    }
+    for (var ki = 0; ki < 13; ki++) {           /* 壳上云结 */
+      var ka = seed + ki / 13 * 6.2832 + Math.sin(seed * 2 + ki * 2.9) * 0.09;
+      var kr = shellR(ka), kx = Math.cos(ka) * kr, ky = Math.sin(ka) * kr;
+      ctx.globalAlpha = 0.5; ctx.fillStyle = ki % 4 === 0 ? "#ffaad2" : "#96e8ff";
+      ell(kx, ky, r * 0.095, r * 0.05, ka + 1.571); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.fillStyle = "rgba(242,253,255,.95)";
+      ell(kx, ky, r * 0.046, r * 0.024, ka + 1.571); ctx.fill();
+    }
+    ctx.restore();
+  } else if (lv === 5) {    /* 猎户臂：弧形星流环绕中心成团簇，外轮廓近圆、填满碰撞圆 */
+    ctx.save(); ctx.rotate(angle);
+    softGlow(0, 0, r, "255,150,190", 0.17);
+    softGlow(-r * 0.22, r * 0.18, r * 0.72, "110,170,255", 0.14);
+    var drift = G.time * 0.14;                  /* 星流沿弧缓缓流动（与整体自转叠加） */
+    /* 主弧带上的星云团：沿 250° 弧环绕，粉蓝交替 */
+    for (var bi = 0; bi < 13; bi++) {
+      var ba = seed * 0.6 + bi / 12 * 4.36;
+      var brad = r * (0.60 + 0.07 * Math.sin(bi * 1.7 + seed));
+      softGlow(Math.cos(ba) * brad, Math.sin(ba) * brad,
+               r * (0.30 - Math.abs(bi / 12 - 0.5) * 0.14),
+               bi % 3 === 0 ? "130,190,255" : "255,140,185", 0.30);
+    }
+    /* 内弧带星云：对侧补圆，让团簇四周都有料 */
+    for (var ii = 0; ii < 7; ii++) {
+      var ia = seed * 0.6 + 4.7 + ii / 6 * 1.9;
+      softGlow(Math.cos(ia) * r * 0.34, Math.sin(ia) * r * 0.34, r * 0.20,
+               ii % 2 ? "255,170,205" : "150,200,255", 0.22);
+    }
+    ctx.lineCap = "round";
+    for (var fi = 0; fi < 180; fi++) {          /* 星流星点：主弧/内弧/中层/散布，边缘渐隐 */
+      var layer = fi % 6;
+      var fa, fr;
+      if (layer < 3) {                          /* 主弧：半径 0.60r 附近高斯散布 */
+        fa = seed * 0.6 + hash01(seed + fi * 13) * 4.36 + drift;
+        fr = r * (0.60 + (hash01(seed * 2 + fi * 17) + hash01(seed * 3 + fi * 19) - 1) * 0.20);
+      } else if (layer === 3) {                 /* 内弧 */
+        fa = seed * 0.6 + 4.7 + hash01(seed + fi * 23) * 1.9 + drift * 1.5;
+        fr = r * (0.34 + (hash01(seed * 2 + fi * 29) - 0.5) * 0.20);
+      } else if (layer === 4) {                 /* 中层整圈星点：补圆、填中心外围 */
+        fa = hash01(seed + fi * 41) * 6.283 + drift * 0.7;
+        fr = r * (0.42 + (hash01(seed * 2 + fi * 43) - 0.5) * 0.34);
+      } else {                                  /* 全盘散星填满圆面（含中心） */
+        fa = hash01(seed + fi * 31) * 6.283;
+        fr = r * Math.sqrt(hash01(seed * 2 + fi * 37)) * 0.95;
+      }
+      var fx = Math.cos(fa) * fr, fy = Math.sin(fa) * fr;
+      var fd = fr / r;
+      if (fd > 1) continue;
+      var fa2 = (1 - fd * fd * 0.72) * (0.45 + 0.55 * Math.abs(Math.sin(G.time * 2 + fi * 1.3)));
+      var big = fi % 11 === 0;
+      if (layer < 3 && fi % 4 === 0) {          /* 流光短线：沿弧切线方向 */
+        var tx = -Math.sin(fa), ty = Math.cos(fa), tl = r * 0.075;
+        ctx.globalAlpha = fa2 * 0.8;
+        ctx.strokeStyle = fi % 8 === 0 ? "#ffd6e4" : "#ffe9c9";
+        ctx.lineWidth = Math.max(0.9, r * 0.026);
+        ctx.beginPath(); ctx.moveTo(fx - tx * tl, fy - ty * tl); ctx.lineTo(fx + tx * tl, fy + ty * tl); ctx.stroke();
+        ctx.globalAlpha = 1;
+      } else {
+        dot(fx, fy, big ? r * 0.052 : Math.max(0.8, r * 0.029),
+            big ? "#ffffff" : (fi % 3 === 0 ? "#ffd6e4" : (fi % 3 === 1 ? "#cfe2ff" : "#ffe9c9")), fa2);
+        if (big) spark(fx, fy, r * 0.10, "rgba(255,255,255,.75)", fa2);
+      }
+    }
+    for (var ci = 0; ci < 16; ci++) {           /* 中心星簇：团簇有核，不空心 */
+      var ca = seed + ci * 2.399 + drift * 0.5;
+      var cr2 = r * 0.30 * Math.sqrt((ci + 0.5) / 16);
+      dot(Math.cos(ca) * cr2, Math.sin(ca) * cr2,
+          ci % 5 === 0 ? r * 0.045 : Math.max(0.8, r * 0.027),
+          ci % 3 === 0 ? "#ffffff" : "#ffd6e4",
+          0.55 + 0.4 * Math.abs(Math.sin(G.time * 2.2 + ci * 1.9)));
+    }
+    /* 猎户星云亮斑：主弧中段 */
+    var oa = seed * 0.6 + 2.15 + drift, ox = Math.cos(oa) * r * 0.60, oy = Math.sin(oa) * r * 0.60;
+    softGlow(ox, oy, r * 0.34, "255,214,228", 0.55);
+    spark(ox, oy, r * 0.13, "rgba(255,255,255,.85)", 0.9);
+    dot(ox, oy, Math.max(1.6, r * 0.045), "#ffffff", 0.95);
+    softGlow(0, 0, r * 0.38, "255,205,225", 0.38);   /* 中心柔光，团簇有核 */
+    ctx.restore();
+  } else if (lv === 6) {    /* 银河系：透底紫蓝旋臂星云，边缘渐隐 */
+    ctx.save(); ctx.rotate(angle); ctx.scale(1, 0.86);
+    softGlow(0, 0, r, "150,110,255", 0.20);
+    softGlow(-r * 0.2, -r * 0.15, r * 0.7, "90,140,255", 0.16);
+    for (var arm = 0; arm < 2; arm++) {
+      for (var k = 0; k < 64; k++) {
+        var t = k / 63, ang = arm * Math.PI + t * 3.5 + Math.sin(seed + k) * 0.05;
+        var rad = r * (0.10 + t * 0.88);
+        var sx = Math.cos(ang) * rad, sy = Math.sin(ang) * rad;
+        var fade = 1 - t * 0.78;
+        if (k % 4 === 0) softGlow(sx, sy, r * 0.20, k % 8 === 0 ? "120,160,255" : "190,130,255", 0.26 * fade);
+        var sz = Math.max(0.8, (1 - t * 0.55) * r * 0.055);
+        dot(sx + Math.sin(seed * 7 + k * 3.3) * r * 0.03, sy + Math.cos(seed * 5 + k * 2.7) * r * 0.03,
+            sz, k % 5 === 0 ? "#ffd6f2" : (k % 3 === 0 ? "#c9a8ff" : "#f0eaff"),
+            (0.35 + 0.6 * fade) * (0.75 + 0.25 * Math.sin(G.time * 1.8 + k)));
+        dot(sx + Math.cos(ang + 1.57) * r * 0.075, sy + Math.sin(ang + 1.57) * r * 0.075,
+            sz * 0.6, "#bcd2ff", 0.4 * fade);
+      }
+    }
+    for (var di = 0; di < 36; di++) {           /* 臂间散星，越外越淡 */
+      var da = hash01(seed + di * 23) * 6.283, dr = r * Math.sqrt(hash01(seed * 2 + di * 29)) * 0.97;
+      dot(Math.cos(da) * dr, Math.sin(da) * dr, Math.max(0.7, r * 0.026),
+          di % 4 === 0 ? "#ffd6f2" : "#d9ccff", 0.5 * (1 - dr / r) + 0.08);
+    }
+    ctx.save(); ctx.rotate(0.5); ctx.scale(1, 0.5);   /* 棒状核球 */
+    softGlow(0, 0, r * 0.46, "255,205,140", 0.65);
+    ctx.restore();
+    softGlow(0, 0, r * 0.30, "255,240,205", 0.9);
+    dot(0, 0, Math.max(2, r * 0.05), "#fffbe8", 1);
+    ctx.restore();
+  } else if (lv === 7) {    /* 本星系群：多团独立小星系 + 引力连线 */
+    ctx.save(); ctx.rotate(angle);
+    softGlow(0, 0, r, "255,120,160", 0.13);
+    var members = [
+      [-0.44,-0.30,0.40,"#c9a8ff",0.6,0.72],[0.46,0.24,0.44,"#ff9ec4",-0.4,0.66],
+      [0.04,0.62,0.27,"#8fd0ff",0.2,0.8],[-0.06,-0.68,0.22,"#ffc2d4",0.3,0.85],
+      [-0.64,0.42,0.21,"#ffd9a0",1.0,0.9],[0.66,-0.52,0.23,"#9fe8d8",-0.9,0.88],
+      [0.62,0.62,0.15,"#ffffff",0.5,0.95],[-0.70,-0.62,0.14,"#d9ccff",-0.2,0.95]
+    ];
+    ctx.lineCap = "round";                      /* 引力连线：细弧，越长越淡 */
+    members.forEach(function (m1, i) {
+      members.forEach(function (m2, j) {
+        if (j <= i) return;
+        var dd = Math.hypot(m1[0] - m2[0], m1[1] - m2[1]);
+        if (dd > 1.15) return;
+        ctx.globalAlpha = 0.42 - dd * 0.24;
+        ctx.strokeStyle = "#ffc2d4"; ctx.lineWidth = Math.max(0.8, r * 0.020);
+        ctx.beginPath();
+        ctx.moveTo(m1[0] * r, m1[1] * r);
+        ctx.quadraticCurveTo((m1[0] + m2[0]) / 2 * r - (m2[1] - m1[1]) * r * 0.10,
+                             (m1[1] + m2[1]) / 2 * r + (m2[0] - m1[0]) * r * 0.10,
+                             m2[0] * r, m2[1] * r);
+        ctx.stroke(); ctx.globalAlpha = 1;
+      });
+    });
+    members.forEach(function (m, i) {
+      miniGalaxy(m[0] * r, m[1] * r, m[2] * r, m[4], m[5], m[3], seed + i * 1.7);
+    });
+    ctx.restore();
+  } else if (lv === 8) {    /* 室女座超星系团：紫粉星团簇，中心密、边缘渐隐 */
+    ctx.save(); ctx.rotate(angle);
+    softGlow(0, 0, r, "200,120,255", 0.20);
+    softGlow(-r * 0.25, r * 0.2, r * 0.65, "255,130,200", 0.15);
+    var subs = [[0,-0.04,0.34],[-0.58,-0.44,0.22],[0.60,-0.40,0.23],[-0.62,0.38,0.21],
+                [0.58,0.44,0.22],[0.02,0.68,0.19],[-0.04,-0.68,0.19]];
+    ctx.lineCap = "round";
+    subs.forEach(function (s1, i) {             /* 团间淡纤维 */
+      subs.forEach(function (s2, j) {
+        if (j <= i) return;
+        var dd = Math.hypot(s1[0] - s2[0], s1[1] - s2[1]);
+        if (dd > 1.0) return;
+        ctx.globalAlpha = 0.30 - dd * 0.18;
+        ctx.strokeStyle = "#e8a8ff"; ctx.lineWidth = Math.max(0.8, r * 0.020);
+        ctx.beginPath(); ctx.moveTo(s1[0] * r, s1[1] * r); ctx.lineTo(s2[0] * r, s2[1] * r); ctx.stroke();
+        ctx.globalAlpha = 1;
+      });
+    });
+    subs.forEach(function (cl, ci) {
+      var cx = cl[0] * r, cy = cl[1] * r, cr = cl[2] * r;
+      softGlow(cx, cy, cr * 1.5, ci % 2 ? "255,150,210" : "205,140,255", 0.34);
+      for (var gi = 0; gi < 20; gi++) {
+        var ga = seed + ci * 7 + gi * 2.399;
+        var gr = cr * Math.sqrt((gi + 0.5) / 20) * 1.25;
+        var gx = cx + Math.cos(ga) * gr, gy = cy + Math.sin(ga) * gr * 0.9;
+        var gd = Math.hypot(gx, gy) / r;
+        ctx.globalAlpha = Math.max(0.06, (1 - gd * gd) * (0.55 + 0.45 * (1 - gr / (cr * 1.25))));
+        ctx.fillStyle = gi % 4 === 0 ? "#ffffff" : (gi % 3 === 0 ? "#ffc2e2" : "#e2b8ff");
+        ell(gx, gy, gi === 0 ? r * 0.052 : r * 0.034, gi === 0 ? r * 0.030 : r * 0.019, ga);
+        ctx.fill(); ctx.globalAlpha = 1;
+      }
+      dot(cx, cy, ci === 0 ? r * 0.055 : r * 0.038, "#ffffff", 0.95);
+    });
+    ctx.restore();
+  } else if (lv === 9) {    /* 拉尼亚凯亚：粉白羽状流带汇向巨引源 */
+    ctx.save(); ctx.rotate(angle);
+    softGlow(0, 0, r, "255,170,215", 0.15);
+    var ax = r * 0.14, ay = -r * 0.06;          /* 巨引源 */
+    ctx.lineCap = "round";
+    for (var fi = 0; fi < 9; fi++) {            /* 羽状流带：多股细丝并行汇聚 */
+      var fa = seed * 0.5 + fi / 9 * 6.283 + hash01(seed + fi) * 0.4;
+      var sx = Math.cos(fa) * r * 0.97, sy = Math.sin(fa) * r * 0.97;
+      var bend = (hash01(seed * 2 + fi * 3) - 0.5) * r * 0.55;
+      var cxp = (sx + ax) / 2 - Math.sin(fa) * bend, cyp = (sy + ay) / 2 + Math.cos(fa) * bend;
+      for (var strand = -2; strand <= 2; strand++) {
+        var so = strand * r * 0.035;
+        ctx.globalAlpha = 0.34 - Math.abs(strand) * 0.09;
+        ctx.strokeStyle = strand === 0 ? "#fff0f7" : "#ffb8da";
+        ctx.lineWidth = Math.max(0.8, r * (strand === 0 ? 0.030 : 0.020));
+        ctx.beginPath();
+        ctx.moveTo(sx - Math.sin(fa) * so * 2.2, sy + Math.cos(fa) * so * 2.2);
+        ctx.quadraticCurveTo(cxp - Math.sin(fa) * so, cyp + Math.cos(fa) * so, ax, ay);
+        ctx.stroke(); ctx.globalAlpha = 1;
+      }
+      for (var ni = 1; ni <= 4; ni++) {         /* 流带上的星系节点，近源更亮 */
+        var nt = ni / 5, mt = 1 - nt;
+        var nx = mt * mt * sx + 2 * mt * nt * cxp + nt * nt * ax;
+        var ny = mt * mt * sy + 2 * mt * nt * cyp + nt * nt * ay;
+        var tw = 0.7 + 0.3 * Math.sin(G.time * 2 + fi * 3 + ni);
+        softGlow(nx, ny, r * 0.13, "255,200,228", 0.34 * nt * tw);
+        dot(nx, ny, Math.max(1, r * 0.028 * (0.6 + nt)), "#fff5fa", (0.35 + 0.6 * nt) * tw);
+      }
+    }
+    softGlow(ax, ay, r * 0.36, "255,225,242", 0.8);
+    spark(ax, ay, r * 0.20, "rgba(255,240,248,.9)", 0.9);
+    dot(ax, ay, r * 0.05, "#ffffff", 1);
+    ctx.restore();
+  } else if (lv === 10) {   /* 双鱼-鲸鱼座：金色丝网团簇（宇宙网画法） */
+    ctx.save(); ctx.rotate(angle);
+    softGlow(0, 0, r, "255,200,110", 0.14);
+    var nodes = [];
+    for (var ni = 0; ni < 15; ni++) {
+      var na = seed + ni * 2.399, nr = r * (0.16 + 0.78 * Math.sqrt((ni + 0.5) / 15));
+      nodes.push([Math.cos(na) * nr, Math.sin(na) * nr * 0.97, ni % 4 === 0]);
+    }
+    ctx.lineCap = "round";                      /* 金色丝网：近邻连线，微弯 */
+    nodes.forEach(function (p, i) {
+      nodes.forEach(function (q, j) {
+        if (j <= i) return;
+        var dd = Math.hypot(p[0] - q[0], p[1] - q[1]);
+        if (dd > r * 0.62) return;
+        var edgeFade = 1 - Math.max(Math.hypot(p[0], p[1]), Math.hypot(q[0], q[1])) / r * 0.55;
+        ctx.globalAlpha = Math.max(0.05, (0.55 - dd / r * 0.55) * edgeFade);
+        ctx.strokeStyle = "#ffcf7d"; ctx.lineWidth = Math.max(0.8, r * 0.021);
+        ctx.beginPath(); ctx.moveTo(p[0], p[1]);
+        ctx.quadraticCurveTo((p[0] + q[0]) / 2 + (q[1] - p[1]) * 0.08,
+                             (p[1] + q[1]) / 2 - (q[0] - p[0]) * 0.08, q[0], q[1]);
+        ctx.stroke(); ctx.globalAlpha = 1;
+      });
+    });
+    nodes.forEach(function (p, i) {             /* 节点团簇：金晕 + 小星系 */
+      var pd = Math.hypot(p[0], p[1]) / r, fade = 1 - pd * pd * 0.7;
+      softGlow(p[0], p[1], r * (p[2] ? 0.21 : 0.15), "255,205,120", 0.42 * fade);
+      for (var gi = 0; gi < 6; gi++) {
+        var ga = seed + i * 5 + gi * 2.399;
+        ctx.globalAlpha = 0.65 * fade; ctx.fillStyle = gi % 3 === 0 ? "#ffffff" : "#ffe3ae";
+        ell(p[0] + Math.cos(ga) * r * 0.075, p[1] + Math.sin(ga) * r * 0.065,
+            r * 0.030, r * 0.017, ga); ctx.fill(); ctx.globalAlpha = 1;
+      }
+      dot(p[0], p[1], p[2] ? r * 0.042 : r * 0.029, "#fff8e6", 0.95 * fade);
+    });
+    ctx.restore();
+  } else {                  /* 可观测宇宙：蓝紫红渐隐时空光晕 + 万千星系 */
+    var pulse = 0.5 + 0.5 * Math.sin(G.time * 1.8 + seed);
+    ctx.save(); ctx.rotate(angle);
+    ctx.globalCompositeOperation = "lighter";
+    softGlow(-r * 0.30, -r * 0.26, r * 0.95, "70,130,255", 0.30);
+    softGlow(r * 0.10, r * 0.05, r * 0.92, "160,90,255", 0.28 + pulse * 0.07);
+    softGlow(r * 0.34, r * 0.32, r * 0.80, "255,80,120", 0.22);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.lineCap = "round";                      /* 时空涟漪环：三色倾斜椭圆，越外越淡 */
+    [[0.42,"150,200,255",-0.35],[0.64,"205,160,255",0.22],[0.86,"255,150,175",-0.12]].forEach(function (ring, i) {
+      ctx.globalAlpha = 0.34 - i * 0.08;
+      ctx.strokeStyle = "rgba(" + ring[1] + ",1)"; ctx.lineWidth = Math.max(0.9, r * 0.022);
+      ell(0, 0, r * ring[0], r * ring[0] * 0.78, ring[2]); ctx.stroke();
+      ctx.globalAlpha = 1;
+    });
+    for (var bi = 0; bi < 84; bi++) {           /* 星系尘：边缘透明渐隐 */
+      var ba = hash01(seed + bi * 31) * 6.283;
+      var br = r * Math.sqrt(hash01(seed * 2 + bi * 37)) * 0.98;
+      var bx = Math.cos(ba) * br, by = Math.sin(ba) * br;
+      var fade = 1 - (br / r) * (br / r);
+      var bcol = ["#ffd166", "#ff9ec4", "#8fd0ff", "#c9a8ff", "#ffffff"][bi % 5];
+      ctx.globalAlpha = Math.max(0.04, fade * (0.5 + 0.4 * Math.sin(G.time * 1.7 + bi)));
+      ctx.fillStyle = bcol;
+      ell(bx, by, Math.max(1.2, r * 0.038), Math.max(0.7, r * 0.019), ba + 1.2); ctx.fill();
+      ctx.globalAlpha = 1;
+      dot(bx, by, Math.max(0.6, r * 0.012), "#ffffff", fade * 0.9);
+    }
+    softGlow(0, 0, r * 0.40, "255,240,220", 0.42 + pulse * 0.16);
+    dot(0, 0, Math.max(1.8, r * 0.034), "#ffffff", 0.95);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+
+/* ============================================================
+   输入：拖动瞄准 / 松手发射 / 拖回发射器取消（单手触控）
+   ============================================================ */
+function toLogical(e) {
+  var rect = canvas.getBoundingClientRect();
+  return { x: (e.clientX - rect.left) / rect.width * W, y: (e.clientY - rect.top) / rect.height * H };
+}
+function aimFromPoint(p, prev) {
+  var dx = p.x - SPAWN.x, dy = p.y - SPAWN.y;
+  var dist = Math.hypot(dx, dy);
+  var angle = Math.atan2(dy, dx);
+  /* 只允许朝盘内上方发射：角度钳在 -168°..-12° */
+  angle = clamp(angle, -Math.PI + 0.21, -0.21);
+  var draggedOut = prev && prev.draggedOut;
+  if (dist > 52) draggedOut = true;
+  var cancel = !!(draggedOut && Math.hypot(p.x - LAUNCH.x, p.y - SPAWN.y) < 34);
+  return { angle: angle, cancel: cancel, draggedOut: draggedOut };
+}
+var activePointer = null;
+canvas.addEventListener("pointerdown", function (e) {
+  ensureAudio(); startMusic();
+  if (G.state !== "playing" || activePointer !== null) return;
+  activePointer = e.pointerId;
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  G.aim = aimFromPoint(toLogical(e), null);
+  G.kbAim = false;
+  e.preventDefault();
+});
+canvas.addEventListener("pointermove", function (e) {
+  if (e.pointerId !== activePointer || !G.aim) return;
+  G.aim = aimFromPoint(toLogical(e), G.aim);
+  e.preventDefault();
+});
+function endPointer(e) {
+  if (e.pointerId !== activePointer) return;
+  activePointer = null;
+  if (G.state !== "playing" || !G.aim) { G.aim = null; return; }
+  var aim = G.aim; G.aim = null;
+  if (aim.cancel) return;                       /* 拖回发射器：取消，不发射 */
+  G.aimAngle = aim.angle;
+  if (!shoot(aim.angle)) pendingShot = { angle: aim.angle, until: G.elapsed + 0.45 };
+}
+canvas.addEventListener("pointerup", endPointer);
+canvas.addEventListener("pointercancel", endPointer);   /* 系统手势接管也视为松手发射 */
+var pendingShot = null;
+setInterval(function () {
+  if (pendingShot && G.state === "playing" && G.cooldown <= 0 && G.elapsed <= pendingShot.until) {
+    var a = pendingShot.angle; pendingShot = null; shoot(a);
+  } else if (pendingShot && G.elapsed > pendingShot.until) pendingShot = null;
+}, 40);
+
+/* 键盘（桌面试玩）：←→ 瞄准出线，空格发射，P/Esc 暂停 */
+window.addEventListener("keydown", function (e) {
+  if (codexOpen) { if (e.key === "Escape") closeCodex(); return; }
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    if (G.state !== "playing") return;
+    ensureAudio(); startMusic();
+    G.kbAim = true;
+    G.aimAngle = clamp(G.aimAngle + (e.key === "ArrowLeft" ? -0.045 : 0.045), -Math.PI + 0.21, -0.21);
+    e.preventDefault();
+  } else if (e.key === " " || e.key === "Enter") {
+    if (G.state === "playing") { ensureAudio(); shoot(G.aimAngle); e.preventDefault(); }
+    else if (G.state === "menu") startFromMenu();
+    else if (G.state === "result") newGame();
+  } else if (e.key === "p" || e.key === "P" || e.key === "Escape") {
+    if (G.state === "playing") pauseGame();
+    else if (G.state === "paused") resumeGame();
+  }
+});
+
+/* ---------------- 按钮 ---------------- */
+function startFromMenu() { ensureAudio(); startMusic(); SFX.click(); newGame(); }
+function pauseGame() {
+  if (G.state !== "playing") return;
+  G.state = "paused"; G.aim = null; activePointer = null;
+  $("pause-info").textContent = "已回到 " + fmtYears(G.years) + "年前 · 最高合成 " + FULL_NAME[G.maxLevel];
+  $("pause-screen").classList.remove("hidden");
+}
+function resumeGame() { if (G.state !== "paused") return; G.state = "playing"; hideAll(); ensureAudio(); startMusic(); }
+function goHome() {
+  closeCodex();
+  G.state = "menu"; hideAll(); $("menu-screen").classList.remove("hidden");
+  setupMenuScene(); updateMenuBest(); updateHud();
+}
+function setupMenuScene() {
+  G.balls = [];   // 菜单背景也是空盘面，和开局一致
+  G.current = 2; G.danger = 0; G.dangerBall = null;
+}
+function updateMenuBest() {
+  $("menu-best").textContent = save.best > 0 ? "历史最佳：回到 " + fmtYears(save.best) + "年前" : "";
+}
+$("start-btn").addEventListener("click", startFromMenu);
+$("pause-btn").addEventListener("click", function () { ensureAudio(); SFX.click(); pauseGame(); });
+$("resume-btn").addEventListener("click", function () { SFX.click(); resumeGame(); });
+$("restart-btn").addEventListener("click", function () { SFX.click(); newGame(); });
+$("home-btn").addEventListener("click", function () { SFX.click(); goHome(); });
+$("retry-btn").addEventListener("click", function () { ensureAudio(); startMusic(); SFX.click(); newGame(); });
+$("result-home-btn").addEventListener("click", function () { SFX.click(); goHome(); });
+function syncToggles() {
+  $("mute-btn").textContent = (save.music || save.sfx) ? "静音" : "有声";
+  $("pause-music-btn").textContent = "音乐：" + (save.music ? "开" : "关");
+  $("pause-sfx-btn").textContent = "音效：" + (save.sfx ? "开" : "关");
+}
+$("mute-btn").addEventListener("click", function () {
+  ensureAudio();
+  var on = !(save.music || save.sfx);   /* 有声→全静音；全静音→全开（独立开关在暂停菜单） */
+  save.music = on; save.sfx = on; persist(); syncToggles();
+  if (on) { startMusic(); SFX.click(); }
+});
+$("side-restart-btn").addEventListener("click", function () {
+  ensureAudio(); startMusic(); SFX.click(); newGame();
+});
+$("pause-music-btn").addEventListener("click", function () {
+  ensureAudio(); save.music = !save.music; persist(); syncToggles();
+  if (save.music) startMusic();
+});
+$("pause-sfx-btn").addEventListener("click", function () {
+  ensureAudio(); save.sfx = !save.sfx; persist(); syncToggles(); if (save.sfx) SFX.click();
+});
+
+/* ---------------- 天体图鉴（12 级全动图） ----------------
+   每格一个小 canvas，复用游戏内 drawBody 同一套绘制（临时把全局 ctx 换成格子
+   的 context，circ/ell/diskGlow/scatterFill 都走全局 ctx），angle 随时间推进：
+   月球/地球自转、太阳日冕脉动、太阳系行星公转、本地泡呼吸、猎户臂星流、
+   银河系旋臂旋转、高级团簇闪烁流动、可观测宇宙星点明灭（后几项靠 drawBody
+   内部的 G.time 闪烁 + angle 慢转）。动画只在图鉴打开时跑 rAF，关掉即停；
+   打开时 tick 只走 G.time，物理暂停，关闭回原状态不打断对局。 */
+var codexOpen = false, codexRaf = null, codexCells = [];
+var CODEX_SPEED = [1.0, 1.15, 0.8, 0.65, 0.6, 0.5, 0.42, 0.3, 0.25, 0.21, 0.18, 0.14];
+/* 图鉴 angle 推进速度/级：约为盘面基础转速 SPIN 的 1.8 倍，小格子里也看得清在转 */
+function codexDispR(lv) { return 12.5 + (BODIES[lv].r - 16) * 0.32; }            /* 图示半径随碰撞半径递增 */
+(function buildCodex() {
+  var html = "";
+  BODIES.forEach(function (b, i) {
+    html += "<div class='codex-cell' id='codex-cell-" + i + "'>" +
+      "<canvas width='224' height='144'></canvas>" +
+      "<div class='codex-name' style='color:" + b.color + "'>" + (i + 1) + " · " + FULL_NAME[i] + "</div>" +
+      "<div class='codex-meta'>碰撞半径 " + b.r + " px<br>" + SIZES[i] + "</div></div>";
+  });
+  $("codex-grid").innerHTML = html;
+  BODIES.forEach(function (b, i) {
+    var cell = $("codex-cell-" + i);
+    codexCells.push({ lv: i, el: cell, c2d: cell.querySelector("canvas").getContext("2d") });
+  });
+})();
+function refreshCodex() {
+  $("codex-progress").textContent = "已点亮 " + (save.unlocked + 1) + " / 12 · 合成更高级天体来点亮";
+  codexCells.forEach(function (c) {
+    var locked = c.lv > save.unlocked;
+    c.el.classList.toggle("locked", locked);
+    c.el.style.borderColor = locked ? "" : BODIES[c.lv].color;
+  });
+}
+function codexFrame() {
+  if (!codexOpen) return;
+  codexRaf = requestAnimationFrame(codexFrame);
+  var saved = ctx;
+  codexCells.forEach(function (c) {
+    ctx = c.c2d;
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    ctx.clearRect(0, 0, 112, 72);
+    var locked = c.lv > save.unlocked;
+    var r = codexDispR(c.lv);
+    if (c.lv === 4) r *= 1 + 0.045 * Math.sin(G.time * 1.7);        /* 本地泡呼吸 */
+    else if (c.lv === 2) r *= 1 + 0.03 * Math.sin(G.time * 3.2);    /* 太阳脉动 */
+    if (locked) { ctx.filter = "grayscale(0.9) brightness(0.42)"; ctx.globalAlpha = 0.6; }
+    drawBody(c.lv, 56, 36, r, G.time * CODEX_SPEED[c.lv] + c.lv * 1.7, c.lv * 13.7 + 3.1);
+    ctx.filter = "none"; ctx.globalAlpha = 1;
+    if (locked) {                                                    /* 剪影 + 问号 */
+      ctx.font = "900 30px 'PingFang SC','Microsoft YaHei',sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.shadowColor = "rgba(0,0,0,.8)"; ctx.shadowBlur = 8;
+      ctx.fillStyle = "#aebadd"; ctx.fillText("？", 56, 37);
+      ctx.shadowBlur = 0;
+    }
+  });
+  ctx = saved;
+}
+function openCodex() {
+  if (codexOpen) return;
+  refreshCodex();
+  codexOpen = true;
+  G.aim = null; activePointer = null;          /* 打开即取消瞄准，防关闭后误射 */
+  $("codex-screen").classList.remove("hidden");
+  codexFrame();
+}
+function closeCodex() {
+  if (!codexOpen) return;
+  codexOpen = false;
+  if (codexRaf) cancelAnimationFrame(codexRaf);
+  codexRaf = null;
+  $("codex-screen").classList.add("hidden");
+}
+["menu-codex-btn", "codex-btn", "pause-codex-btn", "result-codex-btn"].forEach(function (id) {
+  $(id).addEventListener("click", function () { ensureAudio(); SFX.click(); openCodex(); });
+});
+["codex-x-btn", "codex-close-btn"].forEach(function (id) {
+  $(id).addEventListener("click", function () { SFX.click(); closeCodex(); });
+});
+
+/* 合并链 chips */
+(function () {
+  var html = "";
+  BODIES.forEach(function (b, i) {
+    var nm = FULL_NAME[i];
+    html += "<div class='chain-chip' style='color:" + b.color + ";border-color:" + b.color + "'>" +
+      "<div class='nm" + (nm.length >= 8 ? " long" : "") + "'>" + (i + 1) + " · " + nm + "</div>" +
+      "<div class='sz'>" + SIZES[i] + "</div></div>";
+  });
+  html += "<div class='chain-chip sing' style='color:#fff;border-color:#ffd166;background:#4a3200'>" +
+    "<div class='nm'>两个可观测宇宙 → 奇点 · 回到 138 亿年前</div></div>";
+  $("chain").innerHTML = html;
+})();
+
+/* 底部合成链横条：12 级 chips 可横滑，本局已达最高高亮并自动滚到可见 */
+var stripChips = [], stripLastMax = -1;
+(function buildChainStrip() {
+  var html = "";
+  BODIES.forEach(function (b, i) {
+    if (i > 0) html += "<span class='strip-sep'>›</span>";
+    html += "<span class='strip-chip' id='strip-chip-" + i + "'><span class='dot' style='background:" +
+      b.color + "'></span>" + b.name + "</span>";
+  });
+  $("chain-strip").innerHTML = html;
+  BODIES.forEach(function (b, i) { stripChips.push($("strip-chip-" + i)); });
+})();
+function updateChainStrip() {
+  stripChips.forEach(function (chip, i) {
+    chip.classList.toggle("reached", i <= G.maxLevel || i <= save.unlocked);
+    chip.classList.toggle("max", i === G.maxLevel && G.maxLevel > 0);
+  });
+  if (G.maxLevel > stripLastMax) {
+    stripLastMax = G.maxLevel;
+    var box = $("chain-strip"), chip = stripChips[G.maxLevel];
+    if (chip && G.state === "playing") {
+      box.scrollTo({ left: Math.max(0, chip.offsetLeft - box.clientWidth / 2 + chip.offsetWidth / 2), behavior: "smooth" });
+    }
+  } else if (G.maxLevel < stripLastMax) {
+    stripLastMax = G.maxLevel;   /* 新开一局：横条滚回起点 */
+    $("chain-strip").scrollTo({ left: 0, behavior: "smooth" });
+  }
+}
+
+/* 高清屏适配 */
+function fitCanvas() {
+  var dpr = Math.min(2.5, window.devicePixelRatio || 1);
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener("resize", fitCanvas);
+fitCanvas();
+setupMenuScene(); updateMenuBest(); updateHud(); updateNext(); syncToggles();
+requestAnimationFrame(frame);
+
+/* 验收/调试接口（机器人真玩统计、布置高级天体、音效电平探针） */
+window.__game = {
+  get state() { return G.state; },
+  get years() { return G.years; },
+  get rawYears() { return G.rawYears; },
+  get balls() { return G.balls.map(function (b) { return { lv: b.lv, x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: ballR(b), grace: b.grace, angle: b.angle, av: b.av, spin: b.spin }; }); },
+  get danger() { return G.danger; },
+  get endWin() { return G.endWin; },
+  get maxLevel() { return G.maxLevel; },
+  get shots() { return G.shots; },
+  get elapsed() { return G.elapsed; },
+  get current() { return G.current; },
+  get previewVisible() { return G.state === "playing" && (!!G.aim || G.kbAim); },
+  start: function () { ensureAudio(); startMusic(); newGame(); },
+  shoot: function (angle) { return shoot(angle); },
+  place: function (lv, x, y) { var b = makeBall(lv, x, y, 0, 0); hardClampInside(b); G.balls.push(b); return b.id; },
+  clearBalls: function () { G.balls = []; },
+  fastForward: function (sec) {           /* 同步步进物理+规则（机器人加速） */
+    var steps = Math.round(sec / STEP);
+    for (var i = 0; i < steps; i++) {
+      if (G.state === "playing") {
+        G.elapsed += STEP; G.cooldown = Math.max(0, G.cooldown - STEP);
+        if (G.comboTimer > 0) { G.comboTimer -= STEP; if (G.comboTimer <= 0) G.combo = 0; }
+        checkDanger(STEP);
+      } else if (G.state === "ending") { G.endTimer -= STEP; if (G.endTimer <= 0) showResult(); }
+      physicsStep(STEP);
+    }
+    updateFx(sec); updateHud();
+  },
+  audioLevel: audioLevel,
+  audioState: function () { return AC ? AC.state : "none"; },
+  eventFor: function (y) { return nearestEvent(y); },
+  save: function () { return { best: save.best, music: save.music, sfx: save.sfx, unlocked: save.unlocked }; },
+  get field() { return { x: FIELD.x, y: FIELD.y, w: FIELD.w, h: FIELD.h, lineY: LINE_Y, spawnY: SPAWN.y }; },
+  eraFor: eraLabel,
+  get codexOpen() { return codexOpen; },
+  get unlocked() { return save.unlocked; },
+  openCodex: openCodex, closeCodex: closeCodex
+};
+</script>
+</body>
+</html>
