@@ -420,7 +420,8 @@ var G = {
   maxLevel: 0, shots: 0, elapsed: 0, cooldown: 0,
   current: 0, next: 0, danger: 0, dangerBall: null,
   aim: null, kbAim: false, aimAngle: -Math.PI / 2,
-  shake: 0, flash: 0, endTimer: 0, endWin: false, time: 0, hintDone: false, bigBang: null
+  shake: 0, flash: 0, endTimer: 0, endWin: false, time: 0, hintDone: false, bigBang: null,
+  demo: false               // ?win=1 隐藏通关演示局：不写最佳纪录/图鉴解锁
 };
 var SAVE_KEY = "singularity-boom-save-v3";   /* v3：积分换 Mac 版（1 分=1 年、每级 ×10），旧饱和曲线纪录不可比，最佳清零重记 */
 /* unlocked = 图鉴已点亮的最高级（下标）；发射池能直接遇到的月球–本地泡（0–4）默认点亮，
@@ -823,13 +824,13 @@ function doMerge(a, c) {
   G.comboTimer = 1.6;
   G.maxCombo = Math.max(G.maxCombo, G.combo);
   var unlockLv = Math.min(lv, BODIES.length - 1);   /* 合出新高级 → 图鉴点亮 */
-  if (unlockLv > save.unlocked) {
+  if (!G.demo && unlockLv > save.unlocked) {   /* 演示局不点亮图鉴、不动存档 */
     save.unlocked = unlockLv; persist();
     showBanner("✦ 图鉴点亮 · " + FULL_NAME[unlockLv], 1500);
   }
   if (lv >= BODIES.length) {           // 两个可观测宇宙 → 奇点！唯一通往 138 亿年的路
     G.years = MAX_YEARS; G.maxLevel = BODIES.length - 1;
-    if (save.best < G.years) { save.best = G.years; persist(); }
+    if (!G.demo && save.best < G.years) { save.best = G.years; persist(); }   /* 演示通关不写最佳 */
     updateHud();   /* 进度/年份数字在爆炸瞬间才冲满，坍缩期仍停在 137.9 亿（见 updateHud/tick） */
     endGame(true, mx, my);   /* 进入通关大爆炸动画：坍缩成奇点 → 静默 → 爆炸 → 结算 */
     return;
@@ -848,7 +849,7 @@ function doMerge(a, c) {
   var yearsBefore = G.years;
   if (G.state === "playing") {          /* 结算动画期间的连锁合并只出特效，不再涨年份 */
     G.years = Math.min(CAP_YEARS, G.years + gain);   /* 未合奇点封顶 137.9 亿年，飘字显示实际增加的年数 */
-    if (G.years > save.best) { save.best = G.years; persist(); }  /* 最佳纪录实时更新，不等结算 */
+    if (!G.demo && G.years > save.best) { save.best = G.years; persist(); }  /* 最佳纪录实时更新，不等结算；演示局不写 */
   }
   spawnBurst(mx, my, BODIES[lv].color, 14 + lv * 5, 0.8 + lv * 0.12);
   G.rings.push({ x: mx, y: my, r: ballR(nb) * 0.6, vr: 260 + lv * 40, a: 0.85, color: BODIES[lv].color });
@@ -891,7 +892,7 @@ function newGame() {
   G.years = 0; G.shownYears = 0; G.combo = 0; G.comboTimer = 0; G.maxCombo = 0;
   G.maxLevel = 0; G.shots = 0; G.elapsed = 0; G.cooldown = 0; G.danger = 0; G.dangerBall = null;
   G.aim = null; G.kbAim = false; G.aimAngle = -Math.PI / 2; G.shake = 0; G.flash = 0; G.hintDone = false;
-  G.bigBang = null; G.endTimer = 0; restoreAudio();
+  G.bigBang = null; G.endTimer = 0; G.demo = false; restoreAudio();   /* 每局默认正常局，演示局在开局后单独置位 */
   G.current = randSpawn(); G.next = randSpawn();
   G.state = "playing";
   hideAll(); updateHud(); updateNext(); updateComboTag();
@@ -1014,8 +1015,8 @@ function updateBigBang(dt) {
 }
 function showResult() {
   G.state = "result";
-  var isBest = G.years > (G.bestAtStart || 0) && G.years > 0;   /* best 已实时更新，用开局值判新纪录 */
-  if (G.years > save.best) { save.best = G.years; persist(); }
+  var isBest = !G.demo && G.years > (G.bestAtStart || 0) && G.years > 0;   /* best 已实时更新，用开局值判新纪录；演示局不算纪录 */
+  if (!G.demo && G.years > save.best) { save.best = G.years; persist(); }
   var ev = nearestEvent(G.years);
   var kick = $("result-kicker");
   kick.textContent = G.endWin ? "✦ 奇 点 大 爆 炸 ✦" : "💥 爆 炸 了";
@@ -1038,7 +1039,7 @@ function showResult() {
 
 /* ---------------- HUD ---------------- */
 function updateHud() {
-  $("best-line").textContent = "最佳 " + fmtYears(Math.max(save.best, G.years)) + "年前";
+  $("best-line").textContent = "最佳 " + fmtYears(G.demo ? save.best : Math.max(save.best, G.years)) + "年前";   /* 演示局不冒充最佳 */
   $("max-body").textContent = FULL_NAME[G.maxLevel];
   /* 坍缩/静默期进度停在封顶格，爆炸瞬间才满格——138 亿年是大爆炸那一刻的事 */
   var progYears = (G.bigBang && !G.bigBang.boomed) ? Math.min(G.years, CAP_YEARS) : G.years;
@@ -2231,7 +2232,7 @@ function goHome() {
 function setupMenuScene() {
   G.balls = [];   // 菜单背景也是空盘面，和开局一致
   G.current = 2; G.danger = 0; G.dangerBall = null;
-  G.bigBang = null; G.flash = 0; G.shake = 0; restoreAudio();
+  G.bigBang = null; G.flash = 0; G.shake = 0; G.demo = false; restoreAudio();   /* 回菜单即取消未触发的演示 */
 }
 function updateMenuBest() {
   $("menu-best").textContent = save.best > 0 ? "历史最佳：回到 " + fmtYears(save.best) + "年前" : "";
@@ -2407,6 +2408,33 @@ window.addEventListener("resize", fitCanvas);
 fitCanvas();
 setupMenuScene(); updateMenuBest(); updateHud(); updateNext(); syncToggles();
 requestAnimationFrame(frame);
+/* 隐藏通关演示：URL 带 ?win=1 时自动开局，约 2 秒后在盘面中部放两个 lv=11
+   可观测宇宙相向接触（中心距 160 < 直径和 172，必然接触合并），触发奇点
+   通关大爆炸全程（坍缩 → 静默 → 爆炸 → 结算）。无参数时完全不进入，
+   正常游玩行为不变；演示局不写最佳纪录/图鉴解锁（见 G.demo 各守卫），
+   演示中重开或回主菜单即取消未触发的放置。 */
+(function maybeWinDemo() {
+  var isWinDemo = false;
+  try { isWinDemo = new URLSearchParams(window.location.search).get("win") === "1"; } catch (e) {}
+  if (!isWinDemo) return;
+  newGame();
+  G.demo = true; G.hintDone = true;
+  showBanner("通关演示 · 两个可观测宇宙即将合并", 1800);
+  setTimeout(function placeDemoUniverses() {
+    if (!G.demo) return;                                   /* 已重开/回菜单：取消演示 */
+    if (G.state === "paused") { setTimeout(placeDemoUniverses, 300); return; }
+    if (G.state !== "playing") return;
+    /* 先停在单个可观测宇宙的封顶：137.9 亿年、进度 95%、时代「宇宙早期」，
+       合出奇点爆炸后才冲到 138 亿年——演示的正是这一格之差 */
+    G.years = CAP_YEARS; G.shownYears = CAP_YEARS; G.maxLevel = BODIES.length - 1;
+    G.balls = []; G.aim = null;
+    var a = makeBall(11, 130, 320, 0, 0), b = makeBall(11, 290, 320, 0, 0);
+    a.born = b.born = G.elapsed - 0.1;   /* 视为已静置接触：首个物理步即合并，免出生保护期分离冲量把两球推开错过接触 */
+    hardClampInside(a); hardClampInside(b);
+    G.balls.push(a, b);
+    updateShownYears(0); updateHud();
+  }, 2000);
+})();
 /* 空闲时分批预热精灵（每批一级），合成到新等级时不卡一下 */
 (function prewarm() {
   var queue = [];
@@ -2426,6 +2454,7 @@ requestAnimationFrame(frame);
 /* 验收/调试接口（机器人真玩统计、布置高级天体、音效电平探针） */
 window.__game = {
   get state() { return G.state; },
+  get demo() { return G.demo; },   /* ?win=1 通关演示局标记 */
   get years() { return G.years; },   /* 真实年数（1 分=1 年） */
   get gains() { return BODIES.map(function (b) { return b.years; }); },
   get balls() { return G.balls.map(function (b) { return { lv: b.lv, x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: ballR(b), grace: b.grace, angle: b.angle, av: b.av, spin: b.spin }; }); },
