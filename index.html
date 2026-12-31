@@ -217,7 +217,7 @@
       <button class="ghost-btn" id="menu-codex-btn">天体图鉴</button>
     </div>
     <div class="menu-best" id="menu-best"></div>
-    <div class="rules">拖动瞄准 · 松手发射 · 同类接触就合并<br>天体被挤出盘面<b>底边框</b>停留 2 秒，就会提前爆炸</div>
+    <div class="rules">拖动瞄准 · 松手发射 · 同类接触就合并<br>单个可观测宇宙封顶 <b>137.9 亿年</b>，两个合出奇点才达 138 亿年<br>天体被挤出盘面<b>底边框</b>停留 2 秒，就会提前爆炸</div>
   </div>
 
   <!-- 暂停 -->
@@ -293,20 +293,24 @@ var DANGER_TIME = 2.0;                                   // 越线停留多久�
    月球→地球→太阳→太阳系→本地泡→猎户臂→银河系→本星系群→
    室女座超星系团→拉尼亚凯亚超星系团→双鱼-鲸鱼座超星系团复合体→可观测宇宙，
    两个可观测宇宙合奇点。太阳是按尺度排在地球与太阳系之间（非包含关系）。
-   years = 合成该级的原始收益（连击另乘），经饱和曲线映射为显示年份；低级只给零头。 */
+   years = 合成该级的回溯收益（真实年数，Mac 版规则：1 分 = 1 年，每级 ×10）：
+   地球 1 年、太阳 10 年、太阳系 100 年、本地泡 1,000 年、猎户臂 1 万年、
+   银河系 10 万年、本星系群 100 万年、室女座 1,000 万年、拉尼亚凯亚 1 亿年、
+   双鱼-鲸鱼座 10 亿年、可观测宇宙 100 亿年；两个可观测宇宙合奇点直接 138 亿年。
+   无饱和曲线、连击不乘分（连击只计最高连击统计）。月球是发射级，本身无收益。 */
 var BODIES = [
 { name: "月球",           r: 16, years: 0,    color: "#cfd6e4" },
-  { name: "地球",           r: 19, years: 0.005, color: "#4da3ff" },
-  { name: "太阳",           r: 23, years: 0.013, color: "#ffb703" },
-  { name: "太阳系",         r: 28, years: 0.035, color: "#ff8c42" },
-  { name: "本地泡",         r: 33, years: 0.09, color: "#7ce7ff" },
-  { name: "猎户臂",         r: 39, years: 0.3,  color: "#ff8fab" },
-  { name: "银河系",         r: 46, years: 0.85,  color: "#c77dff" },
-  { name: "本星系群",       r: 54, years: 2.2,  color: "#ff9ec4" },
-  { name: "室女座超星系团", r: 62, years: 3.8,   color: "#e2a8ff" },
-  { name: "拉尼亚凯亚",     r: 70, years: 13,   color: "#ffb8da" },
-  { name: "双鱼-鲸鱼座",    r: 78, years: 28,   color: "#ffcf7d" },
-  { name: "可观测宇宙",     r: 86, years: 48,   color: "#b8a8ff" }
+  { name: "地球",           r: 19, years: 1,    color: "#4da3ff" },
+  { name: "太阳",           r: 23, years: 10,   color: "#ffb703" },
+  { name: "太阳系",         r: 28, years: 100,  color: "#ff8c42" },
+  { name: "本地泡",         r: 33, years: 1e3,  color: "#7ce7ff" },
+  { name: "猎户臂",         r: 39, years: 1e4,  color: "#ff8fab" },
+  { name: "银河系",         r: 46, years: 1e5,  color: "#c77dff" },
+  { name: "本星系群",       r: 54, years: 1e6,  color: "#ff9ec4" },
+  { name: "室女座超星系团", r: 62, years: 1e7,  color: "#e2a8ff" },
+  { name: "拉尼亚凯亚",     r: 70, years: 1e8,  color: "#ffb8da" },
+  { name: "双鱼-鲸鱼座",    r: 78, years: 1e9,  color: "#ffcf7d" },
+  { name: "可观测宇宙",     r: 86, years: 1e10, color: "#b8a8ff" }
 ];
 var FULL_NAME = ["月球","地球","太阳","太阳系","本地泡","猎户臂","银河系","本星系群",
                  "室女座超星系团","拉尼亚凯亚超星系团","双鱼-鲸鱼座超星系团复合体","可观测宇宙"];
@@ -314,13 +318,17 @@ var FULL_NAME = ["月球","地球","太阳","太阳系","本地泡","猎户臂",
 var SIZES = ["直径约3,474 km","直径约12,742 km","直径约139万 km","引力范围约4光年",
              "直径约210–815光年","长约1万光年","直径约10万光年","直径约1,000万光年",
              "直径约1.1亿光年","跨约5.2亿光年","直径约10亿光年","直径约930亿光年"];
-var MAX_YEARS = 138;                                     // 亿年封顶，只有合出奇点才精确到达
-/* 回溯收益饱和曲线：合并收益先累积为 raw，再映射 years = 138×(1−e^(−raw/67))。
-   线性累积时高级合并的树形翻倍会让双鱼座阶段就封顶；饱和曲线下普通局几十亿、
-   瞄准高手 80–110 亿、接近奇点的高级连锁才逼近 138，奇点本身直接置 138。
-   K=67 由机器人 14×2 局标定：乱射中位约 36 亿、瞄准中位约 82 亿。 */
-var YEARS_K = 67;
-function yearsFromRaw(raw) { return MAX_YEARS * (1 - Math.exp(-raw / YEARS_K)); }
+var MAX_YEARS = 138e8;                                   // 奇点 = 138 亿年，只有合出奇点才精确到达
+var CAP_YEARS = 137.9e8;                                 // 未合奇点时累计封顶 137.9 亿年，不得满格
+/* 进度条对数刻度：收益每级 ×10，线性刻度下前期（1 年–1 万年）完全看不见；
+   log10(1+年数) 让每一级收益推进近似等距的一格。未合奇点时进度封顶 95%，
+   留一截肉眼可见的空缺——单个可观测宇宙再多也只是 137.9 亿年，
+   只有两个可观测宇宙合出奇点才满格到 138 亿年。 */
+function progressPct(years) {
+  if (years >= MAX_YEARS) return 100;
+  if (!(years > 0)) return 0;
+  return clamp(Math.log10(1 + years) / Math.log10(1 + MAX_YEARS) * 100, 0, 95);
+}
 /* 发射池扩到本地泡补偿 12 级链长：月球30% 地球28% 太阳24% 太阳系12%（低） 本地泡6%（极低） */
 var SPAWN_POOL = [];
 [[0,30],[1,28],[2,24],[3,12],[4,6]].forEach(function (p) {
@@ -357,26 +365,39 @@ var EVENTS = [
   { y: 0.003,   t: "智人出现",             d: "约30万年前，智人在非洲登场，故事轮到我们讲。" },
   { y: 0.00012, t: "农业革命",             d: "约1.2万年前，人类开始种地驯畜，文明加速启动。" }
 ];
-function nearestEvent(years) {
-  var target = Math.log10(Math.max(years, 0.00005) + 0.00005), best = EVENTS[EVENTS.length - 1], bd = 1e9;
+function nearestEvent(years) {  // years 单位：真实年数；事件表 y 为亿年，匹配口径不变（对数距离取最接近）
+  if (years >= MAX_YEARS) return EVENTS[0];   /* 宇宙大爆炸只属于奇点（138 亿年整） */
+  var yearsYi = years / 1e8;
+  var target = Math.log10(Math.max(yearsYi, 0.00005) + 0.00005), best = EVENTS[EVENTS.length - 1], bd = 1e9;
   EVENTS.forEach(function (e) {
+    if (e.y >= 138) return;   /* 未合奇点（封顶 137.9 亿）结算不得匹配到大爆炸事件 */
     var d = Math.abs(Math.log10(e.y + 0.00005) - target);
     if (d < bd) { bd = d; best = e; }
   });
   return best;
 }
-function fmtYears(y) {  // y 单位：亿年
-  if (y >= 100) return Math.round(y) + " 亿";
-  if (y >= 10) return (Math.round(y * 10) / 10) + " 亿";
-  if (y >= 1) return (Math.round(y * 100) / 100) + " 亿";
-  if (y >= 0.01) return Math.round(y * 10000) + " 万";
-  if (y > 0) return Math.max(1, Math.round(y * 1e8 / 1000)) + " 千";
-  return "0";
+function fmtTrim(v, decimals) {  // 四舍五入到指定小数位并去掉尾随零（137.90 → "137.9"，138.0 → "138"）
+  var p = Math.pow(10, decimals);
+  return String(Math.round(v * p) / p);
+}
+function fmtInt(v) {  // 千分位整数（1000 → "1,000"）
+  return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+function fmtYears(y) {  // y 单位：真实年数；<1 万只显示年数（单位由调用处补「年」），万/亿分档
+  if (!(y > 0)) return "0";
+  if (y >= 1e8) {
+    var yi = y / 1e8;
+    /* 铁律：没到 138 亿整，显示绝不四舍五入成 138——137.9 亿封顶（及 137.996 亿
+       微波背景等事件年份）一律写 137.9 亿，只有奇点才配显示 138 亿。 */
+    if (yi < 138 && yi >= 137.9) return "137.9 亿";
+    return (yi >= 10 ? fmtTrim(yi, 1) : fmtTrim(yi, 2)) + " 亿";
+  }
+  if (y >= 1e4) { var wan = y / 1e4; return (wan >= 100 ? fmtInt(wan) : wan >= 10 ? fmtTrim(wan, 1) : fmtTrim(wan, 2)) + " 万"; }
+  return fmtInt(y);
 }
 
-/* 回溯年份 → 公元年份/时代名（HUD 右上角）：2026 年内显示公元年份，更早显示时代 */
-function eraLabel(yearsYi) {
-  var ago = yearsYi * 1e8;
+/* 回溯年份 → 公元年份/时代名（HUD 右上角）：回溯 <2026 年显示公元年份，之后显示时代名 */
+function eraLabel(ago) {  // ago 单位：真实年数
   if (ago < 2026) return "公元" + (2026 - Math.floor(ago)) + "年";
   if (ago < 11700) return "全新世";
   if (ago < 2.58e6) return "更新世 · 冰期";
@@ -385,7 +406,7 @@ function eraLabel(yearsYi) {
   if (ago < 541e6) return "古生代";
   if (ago < 4.6e9) return "前寒武纪";
   if (ago < 13e9) return "星系形成期";
-  if (yearsYi >= 137.5) return "宇宙大爆炸";
+  if (ago >= MAX_YEARS) return "宇宙大爆炸";   // 137.9 亿封顶仍是「宇宙早期」，合出奇点才大爆炸
   return "宇宙早期";
 }
 
@@ -395,22 +416,29 @@ function $(id) { return document.getElementById(id); }
 var G = {
   state: "menu",            // menu | playing | paused | ending | result
   balls: [], particles: [], floaters: [], rings: [],
-  years: 0, rawYears: 0, shownYears: 0, combo: 0, comboTimer: 0, maxCombo: 0,
+  years: 0, shownYears: 0, combo: 0, comboTimer: 0, maxCombo: 0,
   maxLevel: 0, shots: 0, elapsed: 0, cooldown: 0,
   current: 0, next: 0, danger: 0, dangerBall: null,
   aim: null, kbAim: false, aimAngle: -Math.PI / 2,
-  shake: 0, flash: 0, endTimer: 0, endWin: false, time: 0, hintDone: false
+  shake: 0, flash: 0, endTimer: 0, endWin: false, time: 0, hintDone: false, bigBang: null
 };
-var SAVE_KEY = "singularity-boom-save-v2";   /* v2：收益曲线重排，旧纪录（含溢出 bug 刷出的 138）不再可比，清零重记 */
+var SAVE_KEY = "singularity-boom-save-v3";   /* v3：积分换 Mac 版（1 分=1 年、每级 ×10），旧饱和曲线纪录不可比，最佳清零重记 */
 /* unlocked = 图鉴已点亮的最高级（下标）；发射池能直接遇到的月球–本地泡（0–4）默认点亮，
    猎户臂以上靠合成点亮，合出即解锁并持久化 */
 var save = { best: 0, music: true, sfx: true, unlocked: 4 };
 try {
   var raw = window.localStorage.getItem(SAVE_KEY);
+  var migrated = false;
+  if (!raw) {   /* v2 → v3：只继承音乐/音效/图鉴解锁，最佳纪录清零（旧口径不可比） */
+    raw = window.localStorage.getItem("singularity-boom-save-v2");
+    migrated = !!raw;
+  }
   if (raw) { var d = JSON.parse(raw); if (d) {
-    save.best = +d.best || 0; save.music = d.music !== false; save.sfx = d.sfx !== false;
+    if (!migrated) save.best = +d.best || 0;
+    save.music = d.music !== false; save.sfx = d.sfx !== false;
     if (typeof d.unlocked === "number") save.unlocked = clamp(Math.floor(d.unlocked), 0, BODIES.length - 1);
   } }
+  if (migrated) persist();   /* 落盘 v3（best=0），之后不再读 v2 */
 } catch (e) {}
 function persist() { try { window.localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
 
@@ -489,7 +517,13 @@ var SFX = {
     noiseBurst(t, 1.4, 0.5, 500); tone(120, t, 1.2, "sine", 0.4, 32);
     if (win) [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone(f, t + 0.25 + i * 0.13, 0.5, "triangle", 0.14); });
   },
-  click: function () { if (!save.sfx || !AC) return; tone(660, now(), 0.07, "triangle", 0.08); }
+  click: function () { if (!save.sfx || !AC) return; tone(660, now(), 0.07, "triangle", 0.08); },
+  contract: function () {   /* 两宇宙坍缩：低频上滑吸积声，随后进入短暂静默 */
+    if (!save.sfx || !AC) return; var t = now();
+    tone(64, t, 0.78, "sine", 0.30, 720);
+    tone(96, t, 0.78, "triangle", 0.12, 1080);
+    noiseBurst(t, 0.7, 0.05, 1600);
+  }
 };
 /* BGM：慢速五声音阶星云琶音 + 低音垫 */
 var SCALE = [220, 261.6, 293.7, 329.6, 392, 440, 523.3, 587.3];
@@ -513,6 +547,18 @@ function audioLevel() {  // 验收探针：当前输出电平峰值
   return peak;
 }
 function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+/* 通关大爆炸的音量包络：坍缩期把总音量压下去（静默吸积），爆炸瞬间恢复满音量 */
+function duckAudio(level, tau) {
+  if (!AC || !masterGain) return;
+  try { masterGain.gain.setTargetAtTime(level, AC.currentTime, tau || 0.2); } catch (e) {}
+}
+function restoreAudio() {
+  if (!AC || !masterGain) return;
+  try {
+    masterGain.gain.cancelScheduledValues(AC.currentTime);
+    masterGain.gain.setValueAtTime(0.9, AC.currentTime);
+  } catch (e) {}
+}
 
 /* ---------------- 盘壁几何（预览与物理共用） ---------------- */
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -781,14 +827,11 @@ function doMerge(a, c) {
     save.unlocked = unlockLv; persist();
     showBanner("✦ 图鉴点亮 · " + FULL_NAME[unlockLv], 1500);
   }
-  if (lv >= BODIES.length) {           // 两个可观测宇宙 → 奇点！
+  if (lv >= BODIES.length) {           // 两个可观测宇宙 → 奇点！唯一通往 138 亿年的路
     G.years = MAX_YEARS; G.maxLevel = BODIES.length - 1;
     if (save.best < G.years) { save.best = G.years; persist(); }
-    updateHud();
-    spawnBurst(mx, my, "#ffffff", 90, 1.6); spawnBurst(mx, my, "#ffd166", 60, 1.2);
-    G.rings.push({ x: mx, y: my, r: 10, vr: 620, a: 1, color: "#ffe9a8" });
-    addFloater(mx, my - 30, "奇 点 ！", 34, "#ffe9a8");
-    endGame(true);
+    updateHud();   /* 进度/年份数字在爆炸瞬间才冲满，坍缩期仍停在 137.9 亿（见 updateHud/tick） */
+    endGame(true, mx, my);   /* 进入通关大爆炸动画：坍缩成奇点 → 静默 → 爆炸 → 结算 */
     return;
   }
   var nb = makeBall(lv, mx, my, mvx * 0.6, mvy * 0.6 - 30);
@@ -801,11 +844,10 @@ function doMerge(a, c) {
   hardClampInside(nb);                 // 新生大球半径更大，中点可能贴墙，先钳进盘面
   G.balls.push(nb);
   G.maxLevel = Math.max(G.maxLevel, lv);
-  var gain = BODIES[lv].years * (1 + 0.15 * Math.min(G.combo - 1, 6));  /* 连击倍率封顶 ×1.9，防持续合并刷满年份 */
+  var gain = BODIES[lv].years;          /* Mac 版：1 分=1 年、每级 ×10；连击只计最高连击统计，不乘分 */
   var yearsBefore = G.years;
   if (G.state === "playing") {          /* 结算动画期间的连锁合并只出特效，不再涨年份 */
-    G.rawYears += gain;
-    G.years = yearsFromRaw(G.rawYears); /* 饱和映射，飘字显示实际增加的年份 */
+    G.years = Math.min(CAP_YEARS, G.years + gain);   /* 未合奇点封顶 137.9 亿年，飘字显示实际增加的年数 */
     if (G.years > save.best) { save.best = G.years; persist(); }  /* 最佳纪录实时更新，不等结算 */
   }
   spawnBurst(mx, my, BODIES[lv].color, 14 + lv * 5, 0.8 + lv * 0.12);
@@ -846,9 +888,10 @@ function newGame() {
   closeCodex();
   G.bestAtStart = save.best;
   G.balls = []; G.particles = []; G.floaters = []; G.rings = [];
-  G.years = 0; G.rawYears = 0; G.shownYears = 0; G.combo = 0; G.comboTimer = 0; G.maxCombo = 0;
+  G.years = 0; G.shownYears = 0; G.combo = 0; G.comboTimer = 0; G.maxCombo = 0;
   G.maxLevel = 0; G.shots = 0; G.elapsed = 0; G.cooldown = 0; G.danger = 0; G.dangerBall = null;
   G.aim = null; G.kbAim = false; G.aimAngle = -Math.PI / 2; G.shake = 0; G.flash = 0; G.hintDone = false;
+  G.bigBang = null; G.endTimer = 0; restoreAudio();
   G.current = randSpawn(); G.next = randSpawn();
   G.state = "playing";
   hideAll(); updateHud(); updateNext(); updateComboTag();
@@ -868,18 +911,106 @@ function shoot(angle) {
   SFX.shoot(); updateNext();
   return true;
 }
-function endGame(win) {
+/* 通关宇宙大爆炸动画时间轴（总 2.85s 后进结算）：
+   0–0.75s  两个可观测宇宙螺旋坍缩、盘面天体被吸向中心，画面渐暗
+   0.75–0.95s 极亮奇点 + 短暂静默（总音量压低）
+   0.95s    大爆炸：强光闪、冲击波环、星云粒子四射、天体被冲开
+   0.95–2.85s 新生星系旋出扩散，年份数字冲到 138 亿年，然后结算 */
+var BB_CONTRACT = 0.75, BB_BOOM_AT = 0.95, BB_TOTAL = 2.85;
+var BB_COLORS = ["#ffffff", "#ffd166", "#ff9ec4", "#8fd8ff", "#c77dff", "#a3e635"];
+function endGame(win, bx, by) {
   if (G.state !== "playing") return;
-  G.state = "ending"; G.endWin = win; G.endTimer = win ? 1.9 : 1.5;
-  G.flash = win ? 1 : 0.75; G.shake = win ? 14 : 11;
-  var cx = win ? W / 2 : (G.dangerBall ? G.dangerBall.x : W / 2);
-  var cy = win ? 360 : LINE_Y;
+  G.state = "ending"; G.endWin = win;
+  if (win) {
+    G.endTimer = BB_TOTAL; G.flash = 0; G.shake = 2;
+    var galaxies = [];
+    for (var i = 0; i < 24; i++) galaxies.push({
+      a: Math.random() * 6.283, d: 70 + Math.random() * 240,
+      s: 5 + Math.random() * 9, spin: (Math.random() < 0.5 ? -1 : 1) * (1.6 + Math.random() * 2.2),
+      swirl: 0.55 + Math.random() * 0.85, color: BB_COLORS[i % BB_COLORS.length]
+    });
+    G.bigBang = { x: clamp(bx == null ? W / 2 : bx, 70, W - 70),
+                  y: clamp(by == null ? 350 : by, 190, 520),
+                  t: 0, boomed: false, ringStage: 0, spawnAcc: 0, galaxies: galaxies };
+    SFX.contract(); duckAudio(0.16, 0.28); buzz([35, 30, 35]);
+    return;
+  }
+  G.bigBang = null; restoreAudio();
+  G.endTimer = 1.5; G.flash = 0.75; G.shake = 11;
+  var cx = G.dangerBall ? G.dangerBall.x : W / 2, cy = LINE_Y;
   ["#ffffff", "#ffd166", "#ff70a6", "#4da3ff", "#c77dff"].forEach(function (col, i) {
     spawnBurst(cx + (Math.random() - 0.5) * 160, cy + (Math.random() - 0.5) * 120, col, 46, 1.5 - i * 0.12);
   });
   G.rings.push({ x: cx, y: cy, r: 16, vr: 780, a: 1, color: "#ffffff" });
   G.rings.push({ x: cx, y: cy, r: 8, vr: 520, a: 0.9, color: "#ffd166" });
-  SFX.boom(win); buzz(win ? [60, 40, 120] : 160);
+  SFX.boom(false); buzz(160);
+}
+function spawnAccretion(bb, dt) {   /* 吸积粒子：从四周螺旋坠入奇点，总量封顶防发热 */
+  bb.spawnAcc += dt * 110;
+  while (bb.spawnAcc >= 1) {
+    bb.spawnAcc -= 1;
+    if (G.particles.length >= 190) continue;
+    var a = Math.random() * 6.283, rad = 85 + Math.random() * 95;
+    var px = bb.x + Math.cos(a) * rad, py = bb.y + Math.sin(a) * rad * 0.82;
+    var inward = rad / 0.42, tang = 95;
+    G.particles.push({ x: px, y: py,
+      vx: -Math.cos(a) * inward - Math.sin(a) * tang,
+      vy: -Math.sin(a) * inward + Math.cos(a) * tang,
+      life: 0.42, t: 0, r: 1.2 + Math.random() * 2.2,
+      color: BB_COLORS[Math.floor(Math.random() * BB_COLORS.length)] });
+  }
+}
+function spawnNebula(bb) {   /* 爆炸星云粒子：长寿命、带切向旋流，总量封顶 220 */
+  var n = Math.min(84, 220 - G.particles.length);
+  for (var i = 0; i < n; i++) {
+    var a = Math.random() * 6.283, sp = 55 + Math.random() * 285;
+    G.particles.push({ x: bb.x, y: bb.y,
+      vx: Math.cos(a) * sp - Math.sin(a) * sp * 0.34,
+      vy: Math.sin(a) * sp + Math.cos(a) * sp * 0.34,
+      life: 1.3 + Math.random() * 0.9, t: 0, r: 1.6 + Math.random() * 3.4,
+      color: BB_COLORS[i % BB_COLORS.length] });
+  }
+}
+function triggerBoom(bb) {
+  bb.boomed = true;
+  G.flash = 1; G.shake = 16;
+  restoreAudio(); SFX.boom(true); buzz([70, 40, 140, 40, 90]);
+  spawnBurst(bb.x, bb.y, "#ffffff", 42, 1.7);
+  spawnBurst(bb.x, bb.y, "#ffd166", 30, 1.35);
+  spawnNebula(bb);
+  G.balls.forEach(function (b) {   /* 盘面天体被冲击波冲开并带上旋流 */
+    var dx = b.x - bb.x, dy = b.y - bb.y, d = Math.hypot(dx, dy) || 1;
+    var push = 300 + Math.random() * 160;
+    b.vx += dx / d * push - dy / d * 130;
+    b.vy += dy / d * push + dx / d * 130;
+    b.av += (Math.random() - 0.5) * 2.4; clampAv(b);
+  });
+  updateHud();   /* 这一刻进度才满格 */
+}
+function updateBigBang(dt) {
+  var bb = G.bigBang;
+  if (!bb) return;
+  bb.t += dt;
+  if (!bb.boomed) {
+    var p = clamp(bb.t / BB_CONTRACT, 0, 1);
+    G.shake = Math.max(G.shake, 1.5 + p * p * 5);   /* 坍缩越深震得越厉害 */
+    spawnAccretion(bb, dt);
+    G.balls.forEach(function (b) {   /* 引力把盘面天体吸向奇点 */
+      var dx = bb.x - b.x, dy = bb.y - b.y, d = Math.hypot(dx, dy) || 1;
+      var acc = (520 + 1500 * p) * dt;
+      b.vx += dx / d * acc - dy / d * acc * 0.35;
+      b.vy += dy / d * acc + dx / d * acc * 0.35;
+      var damp = Math.exp(-1.15 * dt); b.vx *= damp; b.vy *= damp;
+    });
+    if (bb.t >= BB_BOOM_AT) triggerBoom(bb);
+    return;
+  }
+  var e = bb.t - BB_BOOM_AT;   /* 冲击波环分三波扩散 */
+  var ringAt = [0, 0.18, 0.38], ringVr = [820, 620, 440], ringCol = ["#ffffff", "#ffd166", "#c77dff"];
+  while (bb.ringStage < 3 && e >= ringAt[bb.ringStage]) {
+    G.rings.push({ x: bb.x, y: bb.y, r: 12, vr: ringVr[bb.ringStage], a: 1, color: ringCol[bb.ringStage] });
+    bb.ringStage++;
+  }
 }
 function showResult() {
   G.state = "result";
@@ -890,7 +1021,7 @@ function showResult() {
   kick.textContent = G.endWin ? "✦ 奇 点 大 爆 炸 ✦" : "💥 爆 炸 了";
   kick.className = G.endWin ? "win" : "";
   $("result-years").innerHTML = "回到 " + fmtYears(G.years) + " <small>年前</small>";
-  $("event-when").textContent = "约 " + fmtYears(ev.y) + "年前 · 宇宙大事记";
+  $("event-when").textContent = "约 " + fmtYears(ev.y * 1e8) + "年前 · 宇宙大事记";   /* 事件表 y 为亿年，换算成真实年数再格式化 */
   $("event-what").textContent = ev.t;
   $("event-why").textContent = ev.d;
   var statMax = $("stat-max");
@@ -909,7 +1040,9 @@ function showResult() {
 function updateHud() {
   $("best-line").textContent = "最佳 " + fmtYears(Math.max(save.best, G.years)) + "年前";
   $("max-body").textContent = FULL_NAME[G.maxLevel];
-  $("progress-bar").style.width = clamp(G.years / MAX_YEARS * 100, 0, 100) + "%";
+  /* 坍缩/静默期进度停在封顶格，爆炸瞬间才满格——138 亿年是大爆炸那一刻的事 */
+  var progYears = (G.bigBang && !G.bigBang.boomed) ? Math.min(G.years, CAP_YEARS) : G.years;
+  $("progress-bar").style.width = progressPct(progYears) + "%";   /* 对数刻度，前期也看得见推进 */
   updateChainStrip();
 }
 function updateNext() { /* 下一颗在发射区 canvas 绘制（drawLauncher），无 DOM 需更新 */ }
@@ -961,6 +1094,7 @@ function tick(dt) {
       if (G.comboTimer > 0) { G.comboTimer -= dt; if (G.comboTimer <= 0) { G.combo = 0; updateComboTag(); } }
       checkDanger(dt);
     } else {
+      updateBigBang(dt);   /* 坍缩吸积/爆炸冲击在物理步进前施加 */
       G.endTimer -= dt;
       if (G.endTimer <= 0) showResult();
     }
@@ -975,15 +1109,24 @@ function tick(dt) {
   updateFx(dt);
   G.shake *= Math.exp(-5.5 * dt); if (G.shake < 0.05) G.shake = 0;
   G.flash = Math.max(0, G.flash - dt * 1.6);
-  /* 年份数字滚动 */
-  if (Math.abs(G.shownYears - G.years) > 0.001) {
-    G.shownYears += (G.years - G.shownYears) * Math.min(1, dt * 7);
-    if (Math.abs(G.shownYears - G.years) < 0.01) G.shownYears = G.years;
+  updateShownYears(dt);
+}
+function updateShownYears(dt) {
+  /* 年份数字滚动（真实年数跨度大，吸附阈值取相对值，否则大跳变要滚几秒才停）。
+     通关坍缩/静默期数字停在 137.9 亿，爆炸后才滚向 138 亿——
+     时代标签也随之在爆炸后才变「宇宙大爆炸」。 */
+  var bb = G.bigBang;
+  var target = (bb && !bb.boomed) ? Math.min(G.years, CAP_YEARS) : G.years;
+  if (Math.abs(G.shownYears - target) > 0.001) {
+    var rate = (bb && bb.boomed) ? 2.4 : 7;   /* 爆炸后放慢，让 137.9→138 滚得看得见 */
+    G.shownYears += (target - G.shownYears) * Math.min(1, dt * rate);
+    var snap = (bb && bb.boomed) ? Math.max(0.5, target * 0.00004) : Math.max(0.5, target * 0.0005);
+    if (Math.abs(G.shownYears - target) < snap) G.shownYears = target;
   }
   var yTxt = fmtYears(G.shownYears);
-  if (yTxt !== tick._yTxt) { tick._yTxt = yTxt; $("years-num").textContent = yTxt; }
+  if (yTxt !== updateShownYears._yTxt) { updateShownYears._yTxt = yTxt; $("years-num").textContent = yTxt; }
   var eTxt = eraLabel(G.shownYears);
-  if (eTxt !== tick._eTxt) { tick._eTxt = eTxt; $("era-label").textContent = eTxt; }
+  if (eTxt !== updateShownYears._eTxt) { updateShownYears._eTxt = eTxt; $("era-label").textContent = eTxt; }
 }
 function checkDanger(dt) {
   /* 判定：本体探出盘面底部边框超过 1.5px（容差防贴边误报），或越出左/右/顶壁，
@@ -1052,6 +1195,7 @@ function draw() {
   if (G.state === "playing") { drawAim(); drawLauncher(); }
   if (G.state === "menu" || G.state === "paused" || G.state === "result") drawLauncher();
 
+  drawBigBang();
   /* 粒子 / 光环 / 飘字 */
   G.rings.forEach(function (r) {
     ctx.globalAlpha = Math.max(0, r.a); ctx.strokeStyle = r.color; ctx.lineWidth = 3;
@@ -1072,6 +1216,103 @@ function draw() {
   ctx.globalAlpha = 1;
   if (G.flash > 0) { ctx.fillStyle = "rgba(255,246,220," + (G.flash * 0.85) + ")"; ctx.fillRect(-16, -16, W + 32, H + 32); }
   ctx.restore();
+}
+
+function drawBigBang() {
+  var bb = G.bigBang;
+  if (!bb) return;
+  var t = bb.t;
+  if (!bb.boomed) {
+    var p = clamp(t / BB_CONTRACT, 0, 1), ease = p * p * (3 - 2 * p);
+    /* 画面渐暗：光都被吸进奇点 */
+    ctx.fillStyle = "rgba(2,3,12," + (0.16 + 0.52 * ease) + ")";
+    ctx.fillRect(-16, -16, W + 32, H + 32);
+    /* 两个可观测宇宙螺旋坍缩（复用精灵缓存，缩小贴图不重画） */
+    var orbitR = 64 * Math.pow(1 - ease, 1.35) + 3;
+    var orbR = 52 * (1 - ease) + 2.5;
+    var ang = 0.6 + t * 3.2 + ease * ease * 10.5;
+    for (var i = 0; i < 2; i++) {
+      var a = ang + i * Math.PI;
+      var ox = bb.x + Math.cos(a) * orbitR, oy = bb.y + Math.sin(a) * orbitR * 0.82;
+      drawGlow(ox, oy, orbR * 1.9, i ? "140,170,255" : "199,125,255", 0.34);
+      if (orbR > 5) drawBody(BODIES.length - 1, ox, oy, orbR, a * 1.4, i * 137.5 + 11.3);
+    }
+    /* 吸积环 */
+    ctx.save();
+    ctx.translate(bb.x, bb.y); ctx.rotate(ang * 0.7); ctx.scale(1, 0.82);
+    ctx.strokeStyle = "rgba(255,209,102," + (0.25 + 0.55 * ease) + ")";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(0, 0, orbitR + 20 * (1 - ease) + 7, 0.3, 4.4); ctx.stroke();
+    ctx.strokeStyle = "rgba(184,168,255," + (0.20 + 0.45 * ease) + ")";
+    ctx.beginPath(); ctx.arc(0, 0, orbitR + 30 * (1 - ease) + 11, 3.4, 6.9); ctx.stroke();
+    ctx.restore();
+    /* 奇点核心：极亮小点 + 十字星芒，静默期脉动 */
+    var pulse = t > BB_CONTRACT ? 0.82 + 0.18 * Math.sin(t * 46) : 1;
+    drawGlow(bb.x, bb.y, (30 + 74 * ease) * pulse, "255,244,214", 0.55 + 0.4 * ease);
+    var flare = (26 + 88 * ease) * pulse;
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,255,255," + (0.35 + 0.6 * ease) + ")"; ctx.lineCap = "round";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(bb.x - flare, bb.y); ctx.lineTo(bb.x + flare, bb.y);
+    ctx.moveTo(bb.x, bb.y - flare * 0.72); ctx.lineTo(bb.x, bb.y + flare * 0.72);
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff"; circ(bb.x, bb.y, 2.2 + 4.6 * ease); ctx.fill();
+    ctx.restore();
+    if (t < BB_CONTRACT) {
+      ctx.save();
+      ctx.globalAlpha = clamp(t / 0.18, 0, 1) * 0.95;
+      ctx.font = "900 17px 'PingFang SC','Microsoft YaHei',sans-serif";
+      ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(4,6,18,.85)";
+      var ty = clamp(bb.y - 118, 168, 470);
+      ctx.strokeText("两个宇宙正在坍缩成奇点…", W / 2, ty);
+      ctx.fillStyle = "#ffe9a8"; ctx.fillText("两个宇宙正在坍缩成奇点…", W / 2, ty);
+      ctx.restore();
+    }
+    return;
+  }
+  var e = t - BB_BOOM_AT, pp = clamp(e / 1.9, 0, 1), ex = 1 - Math.pow(1 - pp, 3);
+  /* 星云辉光扩散（缓存光晕贴图，不现算渐变） */
+  drawGlow(bb.x, bb.y, 70 + 270 * ex, "150,110,255", 0.34 * (1 - pp * 0.65));
+  drawGlow(bb.x, bb.y, 46 + 190 * ex, "255,170,90", 0.30 * (1 - pp * 0.7));
+  drawGlow(bb.x, bb.y, 30 + 110 * ex, "255,244,214", 0.5 * (1 - pp));
+  /* 主冲击波前 */
+  ctx.save();
+  ctx.globalAlpha = 0.75 * (1 - pp); ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = Math.max(1, 5 * (1 - pp));
+  circ(bb.x, bb.y, 18 + 350 * ex); ctx.stroke();
+  ctx.restore();
+  /* 新生星系旋出：小螺旋臂 + 亮核，24 个封顶 */
+  var gAlpha = Math.sin(Math.PI * clamp(e / 1.9, 0, 1));
+  bb.galaxies.forEach(function (g) {
+    var dist = g.d * ex, ga = g.a + g.swirl * ex;
+    var gx = bb.x + Math.cos(ga) * dist, gy = bb.y + Math.sin(ga) * dist * 0.86;
+    var gs = g.s * (0.45 + 0.75 * ex);
+    ctx.save();
+    ctx.translate(gx, gy); ctx.rotate(ga + e * g.spin); ctx.scale(1, 0.55);
+    ctx.globalAlpha = 0.85 * gAlpha; ctx.strokeStyle = g.color; ctx.lineWidth = 1.7; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.arc(0, 0, gs, 0.2, 2.6); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, gs * 0.62, 3.3, 5.7); ctx.stroke();
+    ctx.globalAlpha = gAlpha; ctx.fillStyle = "#ffffff";
+    circ(0, 0, Math.max(1.1, gs * 0.20)); ctx.fill();
+    ctx.restore();
+  });
+  /* 爆炸题字 */
+  if (e < 1.7) {
+    var tAlpha = clamp(e / 0.16, 0, 1) * clamp((1.7 - e) / 0.45, 0, 1);
+    var titleY = clamp(bb.y - 96, 176, 452);
+    ctx.save();
+    ctx.globalAlpha = tAlpha; ctx.textAlign = "center";
+    ctx.font = "900 38px 'PingFang SC','Microsoft YaHei',sans-serif";
+    ctx.lineWidth = 6; ctx.strokeStyle = "rgba(4,6,18,.88)"; ctx.lineJoin = "round";
+    ctx.strokeText("宇宙大爆炸！", W / 2, titleY);
+    ctx.fillStyle = "#ffe9a8"; ctx.fillText("宇宙大爆炸！", W / 2, titleY);
+    ctx.font = "900 16px 'PingFang SC','Microsoft YaHei',sans-serif";
+    ctx.lineWidth = 4;
+    ctx.strokeText("回到 138 亿年前 · 宇宙的起点", W / 2, titleY + 30);
+    ctx.fillStyle = "#ffffff"; ctx.fillText("回到 138 亿年前 · 宇宙的起点", W / 2, titleY + 30);
+    ctx.restore();
+  }
 }
 
 function drawField() {
@@ -1297,36 +1538,74 @@ function drawBodyArt(lv, x, y, r, angle, seed, layer) {
     msh.addColorStop(1, "rgba(24,34,64,.42)");
     ctx.save(); circ(0, 0, r); ctx.clip(); ctx.fillStyle = msh; ctx.fillRect(-r, -r, r * 2, r * 2); ctx.restore();
     }
-  } else if (lv === 1) {    /* 地球：蓝水球 + 大陆 + 云层随自转 */
+  } else if (lv === 1) {    /* 地球：蓝色海洋 + 七大洲陆地（与月球/太阳同为实心球体，
+                               光影固定、表面随自转；盘面/图鉴/发射区共用精灵） */
     if (!layer || layer === "base") {
     softGlow(0, 0, r * 1.32, "80,160,255", 0.30);
     var eg = ctx.createRadialGradient(-r * 0.4, -r * 0.4, r * 0.15, 0, 0, r);
-    eg.addColorStop(0, "#7cc8ff"); eg.addColorStop(0.55, "#2b84e8"); eg.addColorStop(1, "#1550a8");
+    eg.addColorStop(0, "#8fd0ff"); eg.addColorStop(0.5, "#2f8fe8");
+    eg.addColorStop(0.82, "#1760b8"); eg.addColorStop(1, "#0f4a96");
     circ(0, 0, r); ctx.fillStyle = eg; ctx.fill();
     }
     if (!layer || layer === "spin") {
     ctx.save(); circ(0, 0, r); ctx.clip(); ctx.rotate(angle);
-    ctx.fillStyle = "#35b06a";
-    [[-0.42,-0.30,0.40,0.29],[0.30,0.04,0.44,0.33],[-0.04,0.56,0.30,0.21],
-     [0.52,-0.52,0.25,0.19],[-0.62,0.34,0.20,0.15]].forEach(function (p) {
-      ell(p[0] * r, p[1] * r, p[2] * r, p[3] * r, p[0] * 1.4); ctx.fill();
-      ell(p[0] * r + p[2] * r * 0.45, p[1] * r + p[3] * r * 0.5, p[2] * r * 0.5, p[3] * r * 0.55, -p[0]);
-      ctx.fillStyle = "#57c47e"; ctx.fill(); ctx.fillStyle = "#35b06a";
-    });
-    ctx.fillStyle = "rgba(232,201,106,.8)";
-    ell(0.30 * r, 0.02 * r, 0.18 * r, 0.13 * r, 0.4); ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,.82)";
-    [[-0.32,0.08,0.44],[0.36,-0.34,0.38],[0.04,0.40,0.32],[-0.10,-0.58,0.30]].forEach(function (p) {
-      ell(p[0] * r, p[1] * r, p[2] * r, p[2] * r * 0.30, -0.32); ctx.fill();
-      ell(p[0] * r + p[2] * r * 0.5, p[1] * r + p[2] * r * 0.18, p[2] * r * 0.55, p[2] * r * 0.22, -0.32); ctx.fill();
+    /* 七大洲简化轮廓（归一化坐标，世界地图相对位置：北美左上、南美左下、
+       欧洲中上、非洲中、亚洲右上、大洋洲右下、南极洲底部白色冰盖） */
+    var CONTINENTS = [
+      ["#38a858", [[-0.90,-0.30],[-0.86,-0.46],[-0.74,-0.60],[-0.58,-0.69],[-0.42,-0.72],
+        [-0.32,-0.66],[-0.34,-0.55],[-0.26,-0.50],[-0.19,-0.43],[-0.21,-0.34],[-0.27,-0.29],
+        [-0.25,-0.19],[-0.29,-0.15],[-0.33,-0.21],[-0.38,-0.27],[-0.45,-0.25],[-0.49,-0.15],
+        [-0.43,-0.05],[-0.48,-0.02],[-0.57,-0.09],[-0.63,-0.19],[-0.76,-0.22],[-0.83,-0.25]]],   /* 北美洲 */
+      ["#54c04c", [[-0.47,0.03],[-0.38,-0.03],[-0.24,-0.03],[-0.14,0.02],[-0.10,0.13],
+        [-0.13,0.25],[-0.19,0.35],[-0.23,0.48],[-0.29,0.60],[-0.35,0.61],[-0.38,0.45],
+        [-0.43,0.28],[-0.47,0.14]]],                                                              /* 南美洲 */
+      ["#46b660", [[-0.13,-0.38],[-0.15,-0.48],[-0.09,-0.57],[-0.02,-0.55],[0.01,-0.65],
+        [0.09,-0.69],[0.15,-0.62],[0.21,-0.63],[0.25,-0.53],[0.18,-0.46],[0.21,-0.37],
+        [0.16,-0.31],[0.12,-0.38],[0.07,-0.33],[0.03,-0.39],[-0.03,-0.34],[-0.08,-0.35]]],         /* 欧洲 */
+      ["#60ba4e", [[-0.16,-0.19],[-0.10,-0.28],[0.03,-0.32],[0.15,-0.29],[0.20,-0.20],
+        [0.30,-0.12],[0.26,-0.02],[0.20,0.05],[0.19,0.19],[0.15,0.35],[0.09,0.46],
+        [0.02,0.43],[-0.02,0.27],[-0.05,0.11],[-0.13,0.01],[-0.18,-0.08]]],                        /* 非洲 */
+      ["#38a858", [[0.26,-0.55],[0.32,-0.66],[0.48,-0.73],[0.66,-0.74],[0.81,-0.65],
+        [0.90,-0.51],[0.88,-0.38],[0.79,-0.33],[0.81,-0.22],[0.73,-0.15],[0.67,-0.23],
+        [0.60,-0.17],[0.56,-0.06],[0.52,0.02],[0.48,-0.05],[0.43,-0.13],[0.37,-0.01],
+        [0.31,-0.08],[0.27,-0.17],[0.30,-0.27],[0.22,-0.33],[0.20,-0.45]]],                        /* 亚洲 */
+      ["#6ec450", [[0.52,0.20],[0.57,0.12],[0.66,0.12],[0.72,0.16],[0.78,0.08],
+        [0.82,0.17],[0.86,0.24],[0.82,0.34],[0.73,0.39],[0.64,0.36],[0.57,0.39],
+        [0.51,0.30]]]                                                                             /* 大洋洲 */
+    ];
+    function landPath(pts) {   /* 直边折线轮廓（圆角描边收边），小尺寸下形状最可辨认 */
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0] * r, pts[0][1] * r);
+      for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0] * r, pts[i][1] * r);
+      ctx.closePath();
+    }
+    CONTINENTS.forEach(function (c) { landPath(c[1]); ctx.fillStyle = c[0]; ctx.fill(); });
+    /* 地貌色块：撒哈拉/澳洲内陆黄绿沙色、亚马逊深绿 */
+    [["rgba(227,200,120,.82)", [[-0.12,-0.20],[-0.05,-0.27],[0.05,-0.29],[0.14,-0.26],[0.16,-0.19],[0.07,-0.15],[-0.04,-0.15],[-0.11,-0.16]]],
+     ["rgba(232,205,130,.8)", [[0.60,0.20],[0.69,0.18],[0.76,0.23],[0.72,0.31],[0.63,0.31],[0.59,0.26]]],
+     ["rgba(30,130,64,.55)", [[-0.37,0.05],[-0.27,0.03],[-0.20,0.09],[-0.24,0.17],[-0.34,0.16],[-0.39,0.11]]]
+    ].forEach(function (c) { landPath(c[1]); ctx.fillStyle = c[0]; ctx.fill(); });
+    ctx.strokeStyle = "rgba(16,80,44,.62)"; ctx.lineWidth = Math.max(0.7, r * 0.032); ctx.lineJoin = "round";
+    CONTINENTS.forEach(function (c) { landPath(c[1]); ctx.stroke(); });
+    /* 岛屿：不列颠、马达加斯加、印尼岛链、新西兰 */
+    ctx.fillStyle = "#46b660";
+    [[-0.16,-0.50,0.030,0.060,0.3],[0.235,0.17,0.028,0.075,0.35],[0.88,0.44,0.026,0.070,0.6],
+     [0.47,0.09,0.045,0.022,0.3],[0.58,0.06,0.050,0.024,-0.1],[0.69,0.03,0.045,0.022,-0.3]
+    ].forEach(function (p) { ell(p[0] * r, p[1] * r, p[2] * r, p[3] * r, p[4]); ctx.fill(); });
+    /* 南极洲：底部白色冰盖（随表面一起转） */
+    landPath([[-0.66,0.80],[-0.48,0.70],[-0.26,0.76],[-0.04,0.69],[0.18,0.75],[0.40,0.69],
+              [0.60,0.76],[0.72,0.86],[0.55,1.04],[0.10,1.08],[-0.40,1.04],[-0.72,0.92]]);
+    ctx.fillStyle = "#f6fbff"; ctx.fill();
+    ctx.strokeStyle = "rgba(165,205,238,.9)"; ctx.lineWidth = Math.max(0.7, r * 0.03); ctx.stroke();
+    /* 稀薄云带（压在海洋上，不遮大陆轮廓） */
+    ctx.fillStyle = "rgba(255,255,255,.30)";
+    [[-0.70,0.10,0.15],[-0.06,0.57,0.18],[0.36,0.54,0.15]].forEach(function (p) {
+      ell(p[0] * r, p[1] * r, p[2] * r, p[2] * r * 0.17, -0.06); ctx.fill();
     });
     ctx.restore();
     }
     if (!layer || layer === "shade") {
     ctx.save(); circ(0, 0, r); ctx.clip();
-    ctx.fillStyle = "rgba(255,255,255,.92)";
-    ell(0, -0.93 * r, 0.52 * r, 0.18 * r); ctx.fill();
-    ell(0, 0.95 * r, 0.58 * r, 0.16 * r); ctx.fill();
     var esh = ctx.createRadialGradient(-r * 0.45, -r * 0.45, r * 0.2, 0, 0, r * 1.3);
     esh.addColorStop(0, "rgba(255,255,255,.30)"); esh.addColorStop(0.6, "rgba(255,255,255,0)");
     esh.addColorStop(1, "rgba(4,18,56,.48)");
@@ -1952,6 +2231,7 @@ function goHome() {
 function setupMenuScene() {
   G.balls = [];   // 菜单背景也是空盘面，和开局一致
   G.current = 2; G.danger = 0; G.dangerBall = null;
+  G.bigBang = null; G.flash = 0; G.shake = 0; restoreAudio();
 }
 function updateMenuBest() {
   $("menu-best").textContent = save.best > 0 ? "历史最佳：回到 " + fmtYears(save.best) + "年前" : "";
@@ -2146,11 +2426,22 @@ requestAnimationFrame(frame);
 /* 验收/调试接口（机器人真玩统计、布置高级天体、音效电平探针） */
 window.__game = {
   get state() { return G.state; },
-  get years() { return G.years; },
-  get rawYears() { return G.rawYears; },
+  get years() { return G.years; },   /* 真实年数（1 分=1 年） */
+  get gains() { return BODIES.map(function (b) { return b.years; }); },
   get balls() { return G.balls.map(function (b) { return { lv: b.lv, x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: ballR(b), grace: b.grace, angle: b.angle, av: b.av, spin: b.spin }; }); },
   get danger() { return G.danger; },
   get endWin() { return G.endWin; },
+  get shownYears() { return G.shownYears; },
+  get hudYearsText() { return $("years-num").textContent; },
+  get eraText() { return $("era-label").textContent; },
+  get progressWidth() { return $("progress-bar").style.width; },
+  get particleCount() { return G.particles.length; },
+  get bigBang() {
+    var bb = G.bigBang;
+    return bb ? { t: bb.t, boomed: bb.boomed,
+      phase: bb.boomed ? "boom" : (bb.t < BB_CONTRACT ? "contract" : "silence"),
+      x: bb.x, y: bb.y, galaxies: bb.galaxies.length } : null;
+  },
   get maxLevel() { return G.maxLevel; },
   get shots() { return G.shots; },
   get elapsed() { return G.elapsed; },
@@ -2167,10 +2458,16 @@ window.__game = {
         G.elapsed += STEP; G.cooldown = Math.max(0, G.cooldown - STEP);
         if (G.comboTimer > 0) { G.comboTimer -= STEP; if (G.comboTimer <= 0) G.combo = 0; }
         checkDanger(STEP);
-      } else if (G.state === "ending") { G.endTimer -= STEP; if (G.endTimer <= 0) showResult(); }
+      } else if (G.state === "ending") {
+        updateBigBang(STEP);
+        G.endTimer -= STEP; if (G.endTimer <= 0) showResult();
+      }
       physicsStep(STEP);
+      updateFx(STEP);
+      G.flash = Math.max(0, G.flash - STEP * 1.6);
+      updateShownYears(STEP);
     }
-    updateFx(sec); updateHud();
+    updateHud();
   },
   audioLevel: audioLevel,
   audioState: function () { return AC ? AC.state : "none"; },
@@ -2178,6 +2475,8 @@ window.__game = {
   save: function () { return { best: save.best, music: save.music, sfx: save.sfx, unlocked: save.unlocked }; },
   get field() { return { x: FIELD.x, y: FIELD.y, w: FIELD.w, h: FIELD.h, lineY: LINE_Y, spawnY: SPAWN.y }; },
   eraFor: eraLabel,
+  fmtFor: fmtYears,
+  progressFor: progressPct,
   get codexOpen() { return codexOpen; },
   get spriteCount() { return Object.keys(spriteCache).length; },
   get canvasPx() { return [canvas.width, canvas.height]; },
