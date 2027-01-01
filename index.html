@@ -376,8 +376,11 @@ var FIELD = { x: 12, y: 110, w: 396, h: 508, r: 16 };   // 深空盘面（细边
 var LINE_Y = FIELD.y + FIELD.h;                          // 爆炸线就是盘面底部边框本身，不再另画警戒线
 var LAUNCH = { x: 210, y: 680 };                         // 发射区托座基准
 var SPAWN = { x: 210, y: 664 };                          // 出射点（边框下方，穿过底边进入盘面）
-var SHOT_SPEED = 855, SHOT_COOLDOWN = 0.30;    /* 发射初速（1140 × 3/4 = 855）：出手更慢、看得清，
-                                                 落点更靠近发射口，盘面中上部要靠连击堆上去；预览轨迹共用此值 */
+var SHOT_SPEED = 1026, SHOT_COOLDOWN = 0.30;   /* 基准弹力（1×）：1140 缩 1/4 到 855 再 ×1.2 = 1026；
+                                                实际初速 = SHOT_SPEED × POWERS[G.power]，发射与预览共用 shotSpeed() */
+var POWERS = [0.5, 0.7, 1, 1.2, 1.5];         /* 左下角弹力选择器 5 档：0.5× 0.7× 1× 1.2× 1.5× */
+var POWER_TXT = ["0.5×", "0.7×", "1×", "1.2×", "1.5×"];
+function shotSpeed() { return SHOT_SPEED * POWERS[G.power]; }
 /* 盘壁恢复系数：撞壁只衰减法向分量。物理与瞄准预览折线共用这一个参数，
    预览按实际反弹画，折线就是天体真正走的线（咕嘟锅定版做法）。 */
 var WALL_REST = 0.68;
@@ -517,13 +520,14 @@ var G = {
   current: 0, next: 0, danger: 0, dangerBall: null,
   aim: null, kbAim: false, aimAngle: -Math.PI / 2,
   handKick: 0, handCharge: 0,          /* 上帝之手：弹指动画进度 / 蓄力亮度 */
+  power: 2,                             /* 弹力档位下标（POWERS），默认 2 = 1× 基准 */
   shake: 0, flash: 0, endTimer: 0, endWin: false, time: 0, hintDone: false, bigBang: null,
   demo: false               // ?win=1 隐藏通关演示局：不写最佳纪录/图鉴解锁
 };
 var SAVE_KEY = "singularity-boom-save-v3";   /* v3：积分换 Mac 版（1 分=1 年、每级 ×10），旧饱和曲线纪录不可比，最佳清零重记 */
 /* unlocked = 图鉴已点亮的最高级（下标）；发射池能直接遇到的月球–本地泡（0–4）默认点亮，
    猎户臂以上靠合成点亮，合出即解锁并持久化 */
-var save = { best: 0, music: true, sfx: true, unlocked: 4, seen: 4 };   /* seen：NEW 徽章看到哪一级了 */
+var save = { best: 0, music: true, sfx: true, unlocked: 4, seen: 4, power: 2 };   /* seen：NEW 徽章看到哪一级了 */
 try {
   var raw = window.localStorage.getItem(SAVE_KEY);
   var migrated = false;
@@ -536,9 +540,11 @@ try {
     save.music = d.music !== false; save.sfx = d.sfx !== false;
     if (typeof d.unlocked === "number") save.unlocked = clamp(Math.floor(d.unlocked), 0, BODIES.length - 1);
     if (typeof d.seen === "number") save.seen = clamp(Math.floor(d.seen), 0, BODIES.length - 1);
+    if (typeof d.power === "number") save.power = clamp(Math.round(d.power), 0, POWERS.length - 1);
   } }
   if (migrated) persist();   /* 落盘 v3（best=0），之后不再读 v2 */
 } catch (e) {}
+G.power = clamp(save.power | 0, 0, POWERS.length - 1);
 function persist() { try { window.localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
 
 /* 每级基础自转角速度（rad/s，绘制 angle 的真实转速）：小天体明显自转、
@@ -1138,7 +1144,8 @@ function hideAll() {
 }
 function shoot(angle) {
   if (G.state !== "playing" || G.cooldown > 0) return false;
-  var b = makeBall(G.current, SPAWN.x, SPAWN.y, Math.cos(angle) * SHOT_SPEED, Math.sin(angle) * SHOT_SPEED);
+  var spd = shotSpeed();
+  var b = makeBall(G.current, SPAWN.x, SPAWN.y, Math.cos(angle) * spd, Math.sin(angle) * spd);
   b.grace = true; b.av = b.spin * 2.4;   /* 带转进盘，之后回落到基础转速持续转 */
   G.balls.push(b);
   G.current = G.next; G.next = randSpawn();
@@ -1441,7 +1448,7 @@ function draw() {
   ctx.restore();
   sorted.forEach(function (b) { if (b.grace) drawBall(b); });
   drawBorder();
-  if (G.state === "playing") { drawAim(); drawLauncher(); }
+  if (G.state === "playing") { drawAim(); drawLauncher(); drawPowerSelector(); }
   if (G.state === "paused" || G.state === "result") drawLauncher();
 
   drawBigBang();
@@ -1670,6 +1677,60 @@ function drawHandBurst(cx, cy, r, kick, ang) {
   }
   ctx.restore();
 }
+/* ---------- 弹力选择器（左下角）----------
+   5 档竖排药丸：0.5× 0.7× 1× 1.2× 1.5×（1× = 基准 1026）。当前档亮色渐变发光，
+   其余压暗；点一下即切档，发射初速与瞄准预览同步变，选择记进存档。
+   只占左下角 58×107 的一小块，和发射口（x=210）、上帝之手、右侧下一颗都不相交。 */
+var POWER_UI = { x: 14, y: 640, w: 58, h: 19, gap: 3 };
+function powerRect(i) {
+  return { x: POWER_UI.x, y: POWER_UI.y + i * (POWER_UI.h + POWER_UI.gap), w: POWER_UI.w, h: POWER_UI.h };
+}
+function powerHit(p) {
+  for (var i = 0; i < POWERS.length; i++) {
+    var r = powerRect(i);
+    if (p.x >= r.x - 6 && p.x <= r.x + r.w + 6 && p.y >= r.y - 3 && p.y <= r.y + r.h + 3) return i;
+  }
+  return -1;
+}
+function setPower(i) {
+  i = clamp(Math.round(i), 0, POWERS.length - 1);
+  if (i === G.power) return;
+  G.power = i; save.power = i; persist();
+  SFX.click();
+}
+function drawPowerSelector() {
+  var n = POWERS.length, ui = POWER_UI;
+  var totH = n * ui.h + (n - 1) * ui.gap;
+  ctx.save();
+  /* 背板 + 小标题 */
+  rr(ui.x - 5, ui.y - 5, ui.w + 10, totH + 10, 13);
+  ctx.fillStyle = "rgba(7,12,32,.68)"; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = "rgba(125,190,255,.26)"; ctx.stroke();
+  ctx.font = "800 9px 'PingFang SC','Microsoft YaHei',sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillStyle = "rgba(158,190,255,.72)";
+  ctx.fillText("力道", ui.x + ui.w / 2, ui.y - 12);
+  for (var i = 0; i < n; i++) {
+    var r = powerRect(i), on = i === G.power;
+    rr(r.x, r.y, r.w, r.h, r.h / 2);
+    if (on) {
+      var grad = ctx.createLinearGradient(r.x, r.y, r.x + r.w, r.y + r.h);
+      grad.addColorStop(0, "#38bdf8"); grad.addColorStop(1, "#8b7cf6");
+      ctx.save();
+      ctx.shadowColor = "rgba(80,180,255,.85)"; ctx.shadowBlur = 9;
+      ctx.fillStyle = grad; ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = "rgba(236,248,255,.95)"; ctx.lineWidth = 1.1; ctx.stroke();
+    } else {
+      ctx.fillStyle = "rgba(18,27,58,.62)"; ctx.fill();
+      ctx.strokeStyle = "rgba(125,170,255,.22)"; ctx.lineWidth = 1; ctx.stroke();
+    }
+    ctx.font = (on ? "900 11.5px " : "800 10.5px ") + "'PingFang SC','Microsoft YaHei',sans-serif";
+    ctx.fillStyle = on ? "#ffffff" : "rgba(172,192,236,.66)";
+    ctx.fillText(POWER_TXT[i], r.x + r.w / 2, r.y + r.h / 2 + 0.5);
+  }
+  ctx.restore();
+}
 function drawLauncher() {
   var r = BODIES[G.current].r;
   var ready = G.state === "playing" && G.cooldown <= 0;
@@ -1726,12 +1787,12 @@ function drawLauncher() {
    微弱上浮、盘面阻尼、底边框弹簧、撞壁 WALL_REST/WALL_FRICTION、发射器禁区、
    四壁硬钳制），多次折射一路画到球速衰减停稳为止；穿过其他天体不截断
    （既定取舍：预览是「不撞其他球时能走到的位置」）。
-   上限 4 秒防极端角度下不收敛（初速 1140 实测停稳均值 2.29 秒、最长 2.45 秒，上限不触发）。 */
+   上限 4 秒防极端角度下不收敛（实测：0.5× 最长 2.37 秒、1× 2.57 秒、1.5× 2.62 秒，上限不触发）。 */
 var AIM_SIM_MAX_T = 4;
 function simulateAimPath(angle, lv) {
   var r = BODIES[lv].r;
   var b = { lv: lv, r: r, x: SPAWN.x, y: SPAWN.y,
-            vx: Math.cos(angle) * SHOT_SPEED, vy: Math.sin(angle) * SHOT_SPEED,
+            vx: Math.cos(angle) * shotSpeed(), vy: Math.sin(angle) * shotSpeed(),
             angle: 0, spin: SPIN[lv], av: SPIN[lv] * 2.4, squash: 0,
             grace: true, px: null, py: null };
   var pts = [{ x: b.x, y: b.y, d: 0 }];
@@ -1781,7 +1842,7 @@ function simulateAimPath(angle, lv) {
 }
 var aimPathCache = { key: "", path: null };
 function aimPath(angle, lv) {   /* 按住不动时角度不变，缓存免得每帧重模拟 */
-  var key = lv + ":" + angle.toFixed(4);
+  var key = lv + ":" + angle.toFixed(4) + ":" + G.power;
   if (aimPathCache.key !== key) aimPathCache = { key: key, path: simulateAimPath(angle, lv) };
   return aimPathCache.path;
 }
@@ -3285,6 +3346,10 @@ function aimFromPoint(p, prev) {
 var activePointer = null;
 canvas.addEventListener("pointerdown", function (e) {
   ensureAudio(); startMusic();
+  if (G.state === "playing" && activePointer === null) {
+    var pIdx = powerHit(toLogical(e));
+    if (pIdx >= 0) { setPower(pIdx); e.preventDefault(); return; }   /* 点弹力档：切档，不进瞄准 */
+  }
   if (G.state !== "playing" || activePointer !== null) return;
   activePointer = e.pointerId;
   try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
@@ -3323,6 +3388,8 @@ window.addEventListener("keydown", function (e) {
     if (G.state === "playing") { ensureAudio(); shoot(G.aimAngle); e.preventDefault(); }
     else if (G.state === "menu") startFromMenu();
     else if (G.state === "result") newGame();
+  } else if (e.key >= "1" && e.key <= "5") {
+    if (G.state === "playing") { ensureAudio(); setPower(+e.key - 1); e.preventDefault(); }
   } else if (e.key === "p" || e.key === "P" || e.key === "Escape") {
     if (G.state === "playing") pauseGame();
     else if (G.state === "paused") resumeGame();
