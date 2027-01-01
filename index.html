@@ -352,7 +352,7 @@
     </div>
     <div id="codex-hero">
       <canvas id="codex-hero-cv" width="720" height="420"></canvas>
-      <div class="cx-hero-tag" id="codex-hero-tag">NO. 1 / 12</div>
+      <div class="cx-hero-tag" id="codex-hero-tag">NO. 1 / 6</div>
       <div class="cx-hero-new hidden" id="codex-hero-new">NEW</div>
       <div class="cx-hero-name" id="codex-hero-name">月球</div>
       <div class="cx-hero-meta" id="codex-hero-meta"></div>
@@ -394,25 +394,16 @@ var DANGER_TIME = 2.0;                                   // 越线停留多久�
    双鱼-鲸鱼座 10 亿年、可观测宇宙 100 亿年；两个可观测宇宙合奇点直接 138 亿年。
    无饱和曲线、连击不乘分（连击只计最高连击统计）。月球是发射级，本身无收益。 */
 var BODIES = [
-{ name: "月球",           r: 16, years: 0,    color: "#cfd6e4" },
-  { name: "地球",           r: 19, years: 1,    color: "#4da3ff" },
-  { name: "太阳",           r: 23, years: 10,   color: "#ffb703" },
-  { name: "太阳系",         r: 28, years: 100,  color: "#ff8c42" },
-  { name: "本地泡",         r: 33, years: 1e3,  color: "#7ce7ff" },
-  { name: "猎户臂",         r: 39, years: 1e4,  color: "#ff8fab" },
-  { name: "银河系",         r: 46, years: 1e5,  color: "#c77dff" },
-  { name: "本星系群",       r: 54, years: 1e6,  color: "#ff9ec4" },
-  { name: "室女座超星系团", r: 62, years: 1e7,  color: "#e2a8ff" },
-  { name: "拉尼亚凯亚",     r: 70, years: 1e8,  color: "#ffb8da" },
-  { name: "双鱼-鲸鱼座",    r: 78, years: 1e9,  color: "#ffcf7d" },
-  { name: "可观测宇宙",     r: 86, years: 1e10, color: "#b8a8ff" }
+  { name: "月球",       r: 16, years: 0,   color: "#cfd6e4" },
+  { name: "地球",       r: 20, years: 1,   color: "#4da3ff" },
+  { name: "太阳",       r: 24, years: 10,  color: "#ffb703" },
+  { name: "太阳系",     r: 29, years: 100, color: "#ff8c42" },
+  { name: "银河系",     r: 40, years: 1e4, color: "#c77dff" },
+  { name: "可观测宇宙", r: 58, years: 1e8, color: "#b8a8ff" }
 ];
-var FULL_NAME = ["月球","地球","太阳","太阳系","本地泡","猎户臂","银河系","本星系群",
-                 "室女座超星系团","拉尼亚凯亚超星系团","双鱼-鲸鱼座超星系团复合体","可观测宇宙"];
-/* 每级约尺寸（图鉴展示，标约；太阳系为引力范围直径口径） */
+var FULL_NAME = ["月球","地球","太阳","太阳系","银河系","可观测宇宙"];
 var SIZES = ["直径约3,474 km","直径约12,742 km","直径约139万 km","引力范围约4光年",
-             "直径约210–815光年","长约1万光年","直径约10万光年","直径约1,000万光年",
-             "直径约1.1亿光年","跨约5.2亿光年","直径约10亿光年","直径约930亿光年"];
+             "直径约10万光年","直径约930亿光年"];
 var MAX_YEARS = 138e8;                                   // 奇点 = 138 亿年，只有合出奇点才精确到达
 var CAP_YEARS = 137.9e8;                                 // 未合奇点时累计封顶 137.9 亿年，不得满格
 /* 进度条对数刻度：收益每级 ×10，线性刻度下前期（1 年–1 万年）完全看不见；
@@ -426,7 +417,7 @@ function progressPct(years) {
 }
 /* 发射池扩到本地泡补偿 12 级链长：月球30% 地球28% 太阳24% 太阳系12%（低） 本地泡6%（极低） */
 var SPAWN_POOL = [];
-[[0,30],[1,28],[2,24],[3,12],[4,6]].forEach(function (p) {
+[[0,36],[1,30],[2,22],[3,10]].forEach(function (p) {
   for (var i = 0; i < p[1]; i++) SPAWN_POOL.push(p[0]);
 });
 /* 开局空盘面：无预置天体，全靠发射一颗颗合上去 */
@@ -518,10 +509,10 @@ var G = {
   shake: 0, flash: 0, endTimer: 0, endWin: false, time: 0, hintDone: false, bigBang: null,
   demo: false               // ?win=1 隐藏通关演示局：不写最佳纪录/图鉴解锁
 };
-var SAVE_KEY = "singularity-boom-save-v3";   /* v3：积分换 Mac 版（1 分=1 年、每级 ×10），旧饱和曲线纪录不可比，最佳清零重记 */
+var SAVE_KEY = "singularity-boom-save-lite6";   /* v3：积分换 Mac 版（1 分=1 年、每级 ×10），旧饱和曲线纪录不可比，最佳清零重记 */
 /* unlocked = 图鉴已点亮的最高级（下标）；发射池能直接遇到的月球–本地泡（0–4）默认点亮，
    猎户臂以上靠合成点亮，合出即解锁并持久化 */
-var save = { best: 0, music: true, sfx: true, unlocked: 4, seen: 4 };   /* seen：NEW 徽章看到哪一级了 */
+var save = { best: 0, music: true, sfx: true, unlocked: 2, seen: 2 };   /* seen：NEW 徽章看到哪一级了 */
 try {
   var raw = window.localStorage.getItem(SAVE_KEY);
   var migrated = false;
@@ -542,7 +533,7 @@ function persist() { try { window.localStorage.setItem(SAVE_KEY, JSON.stringify(
 /* 每级基础自转角速度（rad/s，绘制 angle 的真实转速）：小天体明显自转、
    大天体缓转、团簇级极慢但不停。方向每颗随机，碰撞扰动 av 后
    逐渐回落到带方向的基础转速 spin，静止堆积也持续旋转。 */
-var SPIN = [0.55, 0.65, 0.45, 0.38, 0.34, 0.28, 0.24, 0.17, 0.14, 0.12, 0.10, 0.08];
+var SPIN = [0.55, 0.60, 0.44, 0.36, 0.22, 0.10];
 var ballSeq = 0;
 function makeBall(lv, x, y, vx, vy) {
   var spin = SPIN[lv] * (Math.random() < 0.72 ? 1 : -1);
@@ -2862,6 +2853,11 @@ function drawBodyArt(lv, x, y, r, angle, seed, layer) {
    其余整图旋转；闪烁类细节烘焙定格，靠旋转+脉动光晕保持活感。
    ============================================================ */
 var spriteSS = 1, spriteCache = {}, glowCache = {}, labelCache = {}, bgCache = null;
+/* 6 级简版的级 → 美术资源级：月球0 地球1 太阳2 太阳系3 银河系6 可观测宇宙11。
+   美术/贴图仍按原编号索引，渲染代码一行不用改，只在入口换算。 */
+var ART_MAP = [0, 1, 2, 3, 6, 11];
+var ART_R = [16, 19, 23, 28, 33, 39, 46, 54, 62, 70, 78, 86];
+function artOf(lv) { return ART_MAP[lv] !== undefined ? ART_MAP[lv] : lv; }
 /* 月球 / 地球改用生成式写实球体贴图（512² 透明底，内联成 data URI，保持单文件）。
    贴图自带"左上受光 + 右下暗部"，所以 shade 层只做很轻的压暗与轮廓光，
    否则叠两遍光照会把球面压黑、坑也糊掉。 */
@@ -2902,16 +2898,16 @@ function bakeCanvas(w, h, mult) {
 /* mult = 超采样倍率：图鉴英雄位把天体放大到盘面 2~4 倍时，按放大后的像素量重新烘焙，
    否则小天体的精灵被拉大会糊成一团。key 里带倍率，不同倍率各自缓存。 */
 function bodySprite(lv, variant, layer, mult) {
-  var m = mult || 1;
-  var key = lv + "|" + variant + "|" + layer + "|" + m;
+  var m = mult || 1, art = artOf(lv);
+  var key = art + "|" + variant + "|" + layer + "|" + m;
   var hit = spriteCache[key];
   if (hit) return hit;
-  var r = BODIES[lv].r, pad = lv === 2 ? 1.62 : 1.38, size = Math.ceil(r * 2 * pad);
+  var r = ART_R[art], pad = art === 2 ? 1.62 : 1.38, size = Math.ceil(r * 2 * pad);
   var spr = bakeCanvas(size, size, m);
   spr.r = r; spr.size = size;
   var saved = ctx, t = G.time;
   ctx = spr.g; G.time = 1.234;   /* 烘焙时闪烁相位定格，保证每次烘焙一致 */
-  drawBodyArt(lv, size / 2, size / 2, r, 0, variant * 137.5 + 11.3, layer);
+  drawBodyArt(art, size / 2, size / 2, r, 0, variant * 137.5 + 11.3, layer);
   G.time = t; ctx = saved;
   spriteCache[key] = spr;
   return spr;
@@ -2962,6 +2958,7 @@ var SOLAR_PLANETS = [   /* 火星/地球/木星/土星(带环)/海王星/天王�
   { o: 2, sp: 1.0, ph: 4.5, c: "#7fd4d4", hi: "#d8ffff", s: 0.140 }
 ];
 function drawBody(lv, x, y, r, angle, seed, mult) {
+  lv = artOf(lv);                       /* 6 级简版：先把级换算成美术资源级 */
   var variant = Math.abs(Math.floor(seed || 0)) % 3, ms = mult || 1;
   if (lv !== 2) drawShadow(x, y, r * 1.50);   /* 除太阳外都先挖一圈暗，边缘才和星野分得开 */
   if (lv === 0 || lv === 1) {           /* 球体+光影不动，表面随自转 */
@@ -3252,7 +3249,7 @@ $("pause-sfx-btn").addEventListener("click", function () {
    内部的 G.time 闪烁 + angle 慢转）。动画只在图鉴打开时跑 rAF，关掉即停；
    打开时 tick 只走 G.time，物理暂停，关闭回原状态不打断对局。 */
 var codexOpen = false, codexRaf = null, codexCells = [];
-var CODEX_SPEED = [1.0, 1.15, 0.8, 0.65, 0.6, 0.5, 0.42, 0.3, 0.25, 0.21, 0.18, 0.14];
+var CODEX_SPEED = [1.0, 1.10, 0.85, 0.70, 0.42, 0.16];
 /* 图鉴 angle 推进速度/级：约为盘面基础转速 SPIN 的 1.8 倍，小格子里也看得清在转 */
 function codexDispR(lv) { return 12.5 + (BODIES[lv].r - 16) * 0.32; }            /* 图示半径随碰撞半径递增 */
 
@@ -3267,7 +3264,7 @@ function codexHeroSet(lv) {
   var nameEl = $("codex-hero-name");
   nameEl.textContent = locked ? "？？？" : FULL_NAME[lv];
   nameEl.style.color = locked ? "#7d8ab4" : b.color;
-  $("codex-hero-tag").textContent = "NO. " + (lv + 1) + " / 12 · " + (locked ? "未点亮" : "已点亮");
+  $("codex-hero-tag").textContent = "NO. " + (lv + 1) + " / 6 · " + (locked ? "未点亮" : "已点亮");
   $("codex-hero-meta").textContent = locked
     ? ("合成到第 " + (lv + 1) + " 级才会点亮")
     : ("碰撞半径 " + b.r + " px · " + SIZES[lv] + " · 进化收益 +" + fmtYears(b.years) + " 年");
@@ -3375,7 +3372,7 @@ function codexPick(lv, silent) {
   });
 })();
 function refreshCodex() {
-  $("codex-progress").textContent = "已点亮 " + (save.unlocked + 1) + " / 12 · 合成更高级天体来点亮";
+  $("codex-progress").textContent = "已点亮 " + (save.unlocked + 1) + " / 6 · 合成更高级天体来点亮";
   codexCells.forEach(function (c) {
     var locked = c.lv > save.unlocked;
     c.el.classList.toggle("locked", locked);
