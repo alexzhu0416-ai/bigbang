@@ -352,7 +352,7 @@
     </div>
     <div id="codex-hero">
       <canvas id="codex-hero-cv" width="720" height="420"></canvas>
-      <div class="cx-hero-tag" id="codex-hero-tag">NO. 1 / 6</div>
+      <div class="cx-hero-tag" id="codex-hero-tag">NO. 1 / 12</div>
       <div class="cx-hero-new hidden" id="codex-hero-new">NEW</div>
       <div class="cx-hero-name" id="codex-hero-name">月球</div>
       <div class="cx-hero-meta" id="codex-hero-meta"></div>
@@ -376,7 +376,8 @@ var FIELD = { x: 12, y: 110, w: 396, h: 508, r: 16 };   // 深空盘面（细边
 var LINE_Y = FIELD.y + FIELD.h;                          // 爆炸线就是盘面底部边框本身，不再另画警戒线
 var LAUNCH = { x: 210, y: 680 };                         // 发射区托座基准
 var SPAWN = { x: 210, y: 664 };                          // 出射点（边框下方，穿过底边进入盘面）
-var SHOT_SPEED = 1140, SHOT_COOLDOWN = 0.30;   /* 发射初速（原 760，+50%）；预览轨迹模拟共用此值 */
+var SHOT_SPEED = 855, SHOT_COOLDOWN = 0.30;    /* 发射初速（1140 × 3/4 = 855）：出手更慢、看得清，
+                                                 落点更靠近发射口，盘面中上部要靠连击堆上去；预览轨迹共用此值 */
 /* 盘壁恢复系数：撞壁只衰减法向分量。物理与瞄准预览折线共用这一个参数，
    预览按实际反弹画，折线就是天体真正走的线（咕嘟锅定版做法）。 */
 var WALL_REST = 0.68;
@@ -394,16 +395,25 @@ var DANGER_TIME = 2.0;                                   // 越线停留多久�
    双鱼-鲸鱼座 10 亿年、可观测宇宙 100 亿年；两个可观测宇宙合奇点直接 138 亿年。
    无饱和曲线、连击不乘分（连击只计最高连击统计）。月球是发射级，本身无收益。 */
 var BODIES = [
-  { name: "月球",       r: 16, years: 0,   color: "#cfd6e4" },
-  { name: "地球",       r: 20, years: 1,   color: "#4da3ff" },
-  { name: "太阳",       r: 24, years: 10,  color: "#ffb703" },
-  { name: "太阳系",     r: 29, years: 100, color: "#ff8c42" },
-  { name: "银河系",     r: 40, years: 1e4, color: "#c77dff" },
-  { name: "可观测宇宙", r: 58, years: 1e8, color: "#b8a8ff" }
+{ name: "月球",           r: 16, years: 0,    color: "#cfd6e4" },
+  { name: "地球",           r: 19, years: 1,    color: "#4da3ff" },
+  { name: "太阳",           r: 23, years: 10,   color: "#ffb703" },
+  { name: "太阳系",         r: 28, years: 100,  color: "#ff8c42" },
+  { name: "本地泡",         r: 33, years: 1e3,  color: "#7ce7ff" },
+  { name: "猎户臂",         r: 39, years: 1e4,  color: "#ff8fab" },
+  { name: "银河系",         r: 46, years: 1e5,  color: "#c77dff" },
+  { name: "本星系群",       r: 54, years: 1e6,  color: "#ff9ec4" },
+  { name: "室女座超星系团", r: 62, years: 1e7,  color: "#e2a8ff" },
+  { name: "拉尼亚凯亚",     r: 70, years: 1e8,  color: "#ffb8da" },
+  { name: "双鱼-鲸鱼座",    r: 78, years: 1e9,  color: "#ffcf7d" },
+  { name: "可观测宇宙",     r: 86, years: 1e10, color: "#b8a8ff" }
 ];
-var FULL_NAME = ["月球","地球","太阳","太阳系","银河系","可观测宇宙"];
+var FULL_NAME = ["月球","地球","太阳","太阳系","本地泡","猎户臂","银河系","本星系群",
+                 "室女座超星系团","拉尼亚凯亚超星系团","双鱼-鲸鱼座超星系团复合体","可观测宇宙"];
+/* 每级约尺寸（图鉴展示，标约；太阳系为引力范围直径口径） */
 var SIZES = ["直径约3,474 km","直径约12,742 km","直径约139万 km","引力范围约4光年",
-             "直径约10万光年","直径约930亿光年"];
+             "直径约210–815光年","长约1万光年","直径约10万光年","直径约1,000万光年",
+             "直径约1.1亿光年","跨约5.2亿光年","直径约10亿光年","直径约930亿光年"];
 var MAX_YEARS = 138e8;                                   // 奇点 = 138 亿年，只有合出奇点才精确到达
 var CAP_YEARS = 137.9e8;                                 // 未合奇点时累计封顶 137.9 亿年，不得满格
 /* 进度条对数刻度：收益每级 ×10，线性刻度下前期（1 年–1 万年）完全看不见；
@@ -417,7 +427,7 @@ function progressPct(years) {
 }
 /* 发射池扩到本地泡补偿 12 级链长：月球30% 地球28% 太阳24% 太阳系12%（低） 本地泡6%（极低） */
 var SPAWN_POOL = [];
-[[0,36],[1,30],[2,22],[3,10]].forEach(function (p) {
+[[0,30],[1,28],[2,24],[3,12],[4,6]].forEach(function (p) {
   for (var i = 0; i < p[1]; i++) SPAWN_POOL.push(p[0]);
 });
 /* 开局空盘面：无预置天体，全靠发射一颗颗合上去 */
@@ -506,13 +516,14 @@ var G = {
   maxLevel: 0, shots: 0, elapsed: 0, cooldown: 0,
   current: 0, next: 0, danger: 0, dangerBall: null,
   aim: null, kbAim: false, aimAngle: -Math.PI / 2,
+  handKick: 0, handCharge: 0,          /* 上帝之手：弹指动画进度 / 蓄力亮度 */
   shake: 0, flash: 0, endTimer: 0, endWin: false, time: 0, hintDone: false, bigBang: null,
   demo: false               // ?win=1 隐藏通关演示局：不写最佳纪录/图鉴解锁
 };
-var SAVE_KEY = "singularity-boom-save-lite6";   /* v3：积分换 Mac 版（1 分=1 年、每级 ×10），旧饱和曲线纪录不可比，最佳清零重记 */
+var SAVE_KEY = "singularity-boom-save-v3";   /* v3：积分换 Mac 版（1 分=1 年、每级 ×10），旧饱和曲线纪录不可比，最佳清零重记 */
 /* unlocked = 图鉴已点亮的最高级（下标）；发射池能直接遇到的月球–本地泡（0–4）默认点亮，
    猎户臂以上靠合成点亮，合出即解锁并持久化 */
-var save = { best: 0, music: true, sfx: true, unlocked: 2, seen: 2 };   /* seen：NEW 徽章看到哪一级了 */
+var save = { best: 0, music: true, sfx: true, unlocked: 4, seen: 4 };   /* seen：NEW 徽章看到哪一级了 */
 try {
   var raw = window.localStorage.getItem(SAVE_KEY);
   var migrated = false;
@@ -533,7 +544,7 @@ function persist() { try { window.localStorage.setItem(SAVE_KEY, JSON.stringify(
 /* 每级基础自转角速度（rad/s，绘制 angle 的真实转速）：小天体明显自转、
    大天体缓转、团簇级极慢但不停。方向每颗随机，碰撞扰动 av 后
    逐渐回落到带方向的基础转速 spin，静止堆积也持续旋转。 */
-var SPIN = [0.55, 0.60, 0.44, 0.36, 0.22, 0.10];
+var SPIN = [0.55, 0.65, 0.45, 0.38, 0.34, 0.28, 0.24, 0.17, 0.14, 0.12, 0.10, 0.08];
 var ballSeq = 0;
 function makeBall(lv, x, y, vx, vy) {
   var spin = SPIN[lv] * (Math.random() < 0.72 ? 1 : -1);
@@ -622,6 +633,33 @@ function noiseHit(t0, dur, vol, type, fFrom, fTo, q, dest) {
   src.start(t0, Math.random() * 1.5); src.stop(t0 + dur + 0.05);
 }
 function noiseBurst(t0, dur, vol, freq) { noiseHit(t0, dur, vol, "lowpass", freq || 900, (freq || 900) * 0.3); }
+/* ---------- 玻璃球音色 ----------
+   玻璃珠相撞的真实频谱：极短的宽带瞬态（"咔"）+ 几个不成整数倍的尖锐
+   共振峰（越高频衰减越快），60–200ms 内收干净。整数倍泛音会变成铃铛，
+   所以这里用 2.34 / 4.06 / 6.31 这种石英的非谐波比。 */
+function glassChime(t, base, vol, bright, decay) {
+  if (!AC) return;
+  var d = decay || 0.15, ratios = [1, 2.34, 4.06, 6.31];
+  for (var i = 0; i < ratios.length; i++) {
+    tone(base * ratios[i], t + i * 0.0015, Math.max(0.05, d * (1 - i * 0.16)),
+         "sine", vol * Math.pow(0.44, i), null, null, 11000, 0.0015);
+  }
+  noiseHit(t, 0.016 + d * 0.09, vol * 0.5, "highpass", 4800 + bright * 3000, 2400, 1.2);
+}
+/* 一次玻璃撞击：低频只留一点"重量"，主体是脆共振 + 碎片余响 */
+function glassImpact(t, inten, lv) {
+  if (!AC) return;
+  inten = clamp(inten, 0.04, 1);
+  var base = 1560 - (lv || 0) * 62;                 /* 大天体更低更沉 */
+  glassChime(t, base, 0.05 + inten * 0.13, (lv || 0) / 11, 0.10 + inten * 0.10);
+  tone(150 - (lv || 0) * 5, t, 0.09 + inten * 0.08, "sine", 0.05 + inten * 0.12, 70, null, 600);
+  var frag = Math.round(1 + inten * 4);
+  for (var i = 0; i < frag; i++) {
+    glassChime(t + 0.012 + Math.random() * (0.03 + inten * 0.07),
+               base * (1.15 + Math.random() * 0.9), 0.012 + inten * 0.035,
+               Math.random(), 0.05 + Math.random() * 0.06);
+  }
+}
 function now() { return AC ? AC.currentTime : 0; }
 /* 彗星撞地球：intensity 0–1.3。低频轰鸣 + 冲击波 + 撞击脆响 + 碎石飞溅 */
 function impactSound(t, intensity, baseFreq) {
@@ -638,11 +676,11 @@ function impactSound(t, intensity, baseFreq) {
   }
 }
 var SFX = {
-  shoot: function () {   /* 科技感发射：锯齿下扫 + 正弦上 chirp + 气流 */
+  shoot: function () {   /* 玻璃弹射：一颗清脆的"嗒" + 轻微气流 */
     if (!save.sfx || !AC) return; var t = now();
-    tone(880, t, 0.18, "sawtooth", 0.045, 210, null, 2600);
-    tone(520, t, 0.16, "sine", 0.09, 1180);
-    noiseHit(t, 0.16, 0.035, "bandpass", 700, 2600, 2.2);
+    glassChime(t, 2050, 0.05, 0.9, 0.06);
+    tone(560, t, 0.13, "sine", 0.055, 1180, null, 6000, 0.003);
+    noiseHit(t, 0.12, 0.022, "bandpass", 1500, 3400, 2.4);
   },
   bounce: function (v, lv) {   /* 普通碰撞：轻量版撞击，带节流防连珠炮 */
     if (!save.sfx || !AC) return;
@@ -650,40 +688,42 @@ var SFX = {
     if (t - lastBounceAt < 0.055) return;
     lastBounceAt = t;
     var inten = clamp((v - 110) / 720, 0.06, 0.85) * (0.75 + (lv || 0) * 0.045);
-    impactSound(t, inten * 0.55, 168 - (lv || 0) * 7);
+    glassImpact(t, inten * 0.62, lv || 0);
   },
   merge: function (lv, combo) {   /* 合成撞击：阶数越高越像彗星撞地球 + 能量琶音 */
     if (!save.sfx || !AC) return;
-    var t = now(), inten = 0.34 + lv * 0.062 + Math.min(combo, 6) * 0.03;
-    impactSound(t, inten, 190 - lv * 9);
-    var scale = [440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.7, 1318.5, 1568, 1760, 2093];
-    var base = scale[Math.min(scale.length - 1, lv + Math.min(combo, 4))];
-    tone(base, t + 0.03, 0.34, "square", 0.035, null, delaySend, 3200);
-    tone(base * 1.5, t + 0.10, 0.38, "triangle", 0.055, null, delaySend, 3600);
-    tone(base * 2, t + 0.17, 0.44, "sine", 0.05, null, delaySend);
+    var t = now(), inten = 0.34 + lv * 0.05 + Math.min(combo, 6) * 0.024;
+    glassImpact(t, inten, lv);
+    /* 玻璃水珠：三颗依次升高、上滑，像珠子在玻璃面上滚落 */
+    var gbase = 720 + lv * 52;
+    for (var gi = 0; gi < 3; gi++) {
+      tone(gbase * (1 + gi * 0.26), t + 0.03 + gi * 0.052, 0.24 + gi * 0.05,
+           "sine", 0.045 - gi * 0.007, gbase * (1 + gi * 0.26) * 1.6, delaySend, 11000, 0.004);
+    }
   },
-  warn: function () { if (!save.sfx || !AC) return; tone(784, now(), 0.11, "square", 0.035, null, null, 2400); tone(784, now() + 0.15, 0.11, "square", 0.035, null, null, 2400); },
+  warn: function () { if (!save.sfx || !AC) return; var t = now(); glassChime(t, 1180, 0.05, 0.5, 0.09); glassChime(t + 0.15, 1180, 0.045, 0.5, 0.09); },
   boom: function (win) {
     if (!save.sfx || !AC) return; var t = now();
-    impactSound(t, 1.3, 120);
-    noiseHit(t, 1.9, 0.34, "lowpass", 1400, 55);
-    tone(88, t, 1.7, "sine", 0.42, 24);
+    for (var bi = 0; bi < 18; bi++) {       /* 玻璃炸成碎片：随机高频碎叮 */
+      glassChime(t + Math.random() * 0.62, 1500 + Math.random() * 2600,
+                 0.018 + Math.random() * 0.036, Math.random(), 0.05 + Math.random() * 0.15);
+    }
+    noiseHit(t, 1.45, 0.24, "highpass", 5200, 900, 0.9);      /* 玻璃沙 */
+    noiseHit(t, 1.05, 0.16, "bandpass", 1800, 400, 2.4);
+    tone(72, t, 1.35, "sine", 0.28, 26);                      /* 只留一点胸腔重量 */
     if (win) [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568].forEach(function (f, i) {
-      tone(f, t + 0.28 + i * 0.12, 0.55, "square", 0.04, null, delaySend, 3400);
-      tone(f, t + 0.28 + i * 0.12, 0.55, "triangle", 0.07, null, delaySend);
+      glassChime(t + 0.30 + i * 0.13, f * 2, 0.05, 0.8, 0.5);
     });
   },
-  click: function () { if (!save.sfx || !AC) return; var t = now(); tone(740, t, 0.07, "triangle", 0.07); tone(1480, t, 0.05, "sine", 0.03); },
+  click: function () { if (!save.sfx || !AC) return; glassChime(now(), 1680, 0.05, 0.7, 0.075); },
   reveal: function (lv) {   /* 图鉴点亮：低频下潜 + 谐波堆叠 + 高频收尾，像"升起" */
     if (!save.sfx || !AC) return; var t = now();
-    var base = 84 + (lv || 0) * 9;
-    tone(base, t, 1.35, "sine", 0.30, base * 0.42);
-    noiseHit(t, 0.9, 0.10, "lowpass", 1500, 180);
+    var base = 96 + (lv || 0) * 9;
+    tone(base, t, 1.15, "sine", 0.16, base * 0.55);          /* 一点点低频托底 */
     [1, 1.5, 2, 3].forEach(function (m, i) {
-      tone(base * m, t + 0.04 + i * 0.075, 1.15 - i * 0.16, "sine", 0.052, null, null, 7000);
-      tone(base * m * 1.005, t + 0.04 + i * 0.075, 1.0, "triangle", 0.018);
+      glassChime(t + 0.05 + i * 0.085, 900 * m, 0.048 - i * 0.006, 0.8, 0.85 - i * 0.14);
     });
-    tone(base * 4, t + 0.36, 1.0, "sine", 0.045, base * 5.4);
+    tone(base * 4, t + 0.36, 0.85, "sine", 0.026, base * 5.2);
   },
   contract: function () {   /* 两宇宙坍缩：低频上滑吸积 + 噪声收束，随后静默 */
     if (!save.sfx || !AC) return; var t = now();
@@ -1105,6 +1145,7 @@ function shoot(angle) {
   G.cooldown = SHOT_COOLDOWN; G.shots++;
   G.aim = null; G.kbAim = false; G.hintDone = true;
   spawnBurst(SPAWN.x, SPAWN.y + 8, "#9db8ff", 7, 0.45);
+  G.handKick = 1; G.handDir = angle;   /* 上帝之手弹指 */
   SFX.shoot();
   return true;
 }
@@ -1285,6 +1326,10 @@ document.addEventListener("visibilitychange", function () {
 });
 function tick(dt) {
   G.time += dt;                       /* 图鉴打开时只走动画时钟，物理/危险/计时全暂停 */
+  /* 上帝之手：弹指 0.42 秒收完；按住瞄准时手收紧蓄力，松开回落 */
+  if (G.handKick > 0) G.handKick = Math.max(0, G.handKick - dt / 0.42);
+  var hcTarget = (G.state === "playing" && (G.aim || G.kbAim)) ? 1 : 0;
+  G.handCharge += (hcTarget - G.handCharge) * Math.min(1, dt * 11);
   if (codexOpen) return;
   if (G.state === "menu") menuDemoTick(dt);
   if (G.state === "playing" || G.state === "ending") {
@@ -1565,6 +1610,66 @@ function drawBorder() {
   ctx.restore();
 }
 
+/* ---------- 上帝之手 ----------
+   发射区下方一只由星尘凝成的右手：整只手画在生成图里（640×853 webp，约 60KB），
+   lighter 叠加把黑底吃掉，只留发光的指与掌 —— 比路径画的手真实得多，也不费电：
+   一次解码，每帧只一次 drawImage。
+   ① 待发射：指尖贴着球底托着，随呼吸极缓起伏
+   ② 拖动瞄准：手按瞄准方向侧倾（限 ±0.22rad），指尖光变亮
+   ③ 松手发射：0.42 秒内手上顶 11px、放大 6%、指尖炸一圈光并甩出气流线 —— 球是被"弹"出去的 */
+function drawGodHand(cx, cy, r, charge, kick, ang) {
+  if (r < 8 || !HAND_IMG) return;
+  var c = clamp(charge || 0, 0, 1);
+  var k = kick > 0 ? Math.pow(kick, 0.62) : 0;
+  /* 屏幕底部只剩 ~80px，所以手要"大到手指正好铺满这段"：把手的缩放按"可见高度"反解，
+     露在画面里的是完整五指+指尖，掌和腕顺势落在画外，像一只从星海里伸进来的巨手 */
+  /* 屏幕底部只有 ~82px，手要小到"手指全须露出来+露出掌上缘"才读得出是手：
+     Wg=100 时手指约 56px、掌 60px，正好把可见区填满 */
+  var space = Math.max(46, 754 - (cy + r * 0.82));
+  var Wg = Math.min(clamp(r * 5.2, 100, 168), space / 0.82);
+  var Hg = Wg * 1.3339;                              /* 贴图原始比例 560×747 */
+  var topY = cy + r * 0.82 - 11 * k + Math.sin(G.time * 1.7) * 1.2;
+  var tilt = clamp((ang + Math.PI / 2) * 0.20, -0.22, 0.22);
+  var a = 0.92 + c * 0.06 + k * 0.08;
+  var sc = 1 + 0.06 * k;
+  ctx.save();
+  ctx.translate(cx, topY);                     /* 以指尖为轴，手整体向瞄准方向斜着垂下去 */
+  ctx.rotate(tilt * (0.55 + 0.45 * k));
+  ctx.globalAlpha = a;
+  ctx.drawImage(HAND_IMG, -Wg * sc / 2, 0, Wg * sc, Hg * sc);   /* 贴图自带 alpha，暗部本来就是透明的 */
+  ctx.restore();
+  /* 指尖聚光：手心的光在画外看不到，把光点放在指尖上；蓄力变亮、弹指瞬间炸开 */
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  var gx = cx + Math.sin(tilt) * 8, gy = topY + 9;
+  var gR = Math.max(12, Hg * (0.15 + c * 0.06 + k * 0.28));
+  var gg = ctx.createRadialGradient(gx, gy, 0, gx, gy, gR);
+  gg.addColorStop(0, "rgba(236,246,255," + (0.10 + c * 0.12 + k * 0.30).toFixed(3) + ")");
+  gg.addColorStop(0.45, "rgba(150,196,255," + (0.04 + c * 0.06 + k * 0.15).toFixed(3) + ")");
+  gg.addColorStop(1, "rgba(140,190,255,0)");
+  ctx.fillStyle = gg;
+  ctx.beginPath(); ctx.arc(gx, gy, gR, 0, 6.283); ctx.fill();
+  ctx.restore();
+}
+/* 发射瞬间的气流线：画在球之后，才不会被球挡住 */
+function drawHandBurst(cx, cy, r, kick, ang) {
+  if (!(kick > 0.02)) return;
+  var k = Math.pow(kick, 0.62), lw = clamp(r / 30, 0.55, 1.5);
+  var ax = Math.cos(ang), ay = Math.sin(ang);
+  ctx.save(); ctx.translate(cx, cy);
+  ctx.lineCap = "round";
+  for (var j = 0; j < 3; j++) {
+    var off = (j - 1) * 6.5, s0 = r * 0.92 + (1 - k) * (10 + j * 12);
+    var s1 = s0 + 12 + j * 9;
+    ctx.strokeStyle = "rgba(226,240,255," + (k * (0.42 - j * 0.10)).toFixed(3) + ")";
+    ctx.lineWidth = (1.3 - j * 0.22) * lw;
+    ctx.beginPath();
+    ctx.moveTo(ax * s0 - ay * off, ay * s0 + ax * off);
+    ctx.lineTo(ax * s1 - ay * off, ay * s1 + ax * off);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 function drawLauncher() {
   var r = BODIES[G.current].r;
   var ready = G.state === "playing" && G.cooldown <= 0;
@@ -1576,11 +1681,11 @@ function drawLauncher() {
   /* 弧形托座：当前天体坐在半圆弧里 */
   var cradleR = Math.max(30, r * grow + 7);
   var pulse = 0.5 + 0.5 * Math.sin(G.time * 3.2);
-  ctx.strokeStyle = "rgba(125,211,252," + (0.45 + pulse * 0.35) + ")";
-  ctx.lineWidth = 2.4; ctx.lineCap = "round";
-  ctx.beginPath(); ctx.arc(LAUNCH.x, cy, cradleR, Math.PI * 0.12, Math.PI * 0.88); ctx.stroke();
-  ctx.strokeStyle = "rgba(125,211,252,.18)"; ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.arc(LAUNCH.x, cy, cradleR + 3, Math.PI * 0.2, Math.PI * 0.8); ctx.stroke();
+  ctx.strokeStyle = "rgba(125,211,252," + (0.16 + pulse * 0.14) + ")";
+  ctx.lineWidth = 1.6; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.arc(LAUNCH.x, cy, cradleR, Math.PI * 0.14, Math.PI * 0.86); ctx.stroke();
+  ctx.strokeStyle = "rgba(125,211,252,.07)"; ctx.lineWidth = 4.5;
+  ctx.beginPath(); ctx.arc(LAUNCH.x, cy, cradleR + 3, Math.PI * 0.22, Math.PI * 0.78); ctx.stroke();
   ctx.restore();
   /* 待发射天体（冷却中长入） */
   if (G.state !== "result") {
@@ -1589,6 +1694,12 @@ function drawLauncher() {
     drawBody(G.current, LAUNCH.x, cy, r * grow, G.time * SPIN[G.current] * 1.3, 7);
     drawTierBadge(LAUNCH.x, cy, r * grow, G.current);
     ctx.restore();
+    /* 上帝之手：覆在球的下半部托住它（画在球之后才看得见；结算态不画） */
+    if (G.state !== "result") {
+      drawGodHand(LAUNCH.x, cy, r * grow, G.handCharge, G.handKick,
+                  G.aim ? G.aim.angle : G.aimAngle);
+    }
+    drawHandBurst(LAUNCH.x, cy, r * grow, G.handKick, G.aimAngle);   /* 弹指甩出的气流 */
   }
   /* 右侧：下一颗排队球（只留一颗小星，不写文字） */
   if (G.state !== "result") {
@@ -2853,11 +2964,6 @@ function drawBodyArt(lv, x, y, r, angle, seed, layer) {
    其余整图旋转；闪烁类细节烘焙定格，靠旋转+脉动光晕保持活感。
    ============================================================ */
 var spriteSS = 1, spriteCache = {}, glowCache = {}, labelCache = {}, bgCache = null;
-/* 6 级简版的级 → 美术资源级：月球0 地球1 太阳2 太阳系3 银河系6 可观测宇宙11。
-   美术/贴图仍按原编号索引，渲染代码一行不用改，只在入口换算。 */
-var ART_MAP = [0, 1, 2, 3, 6, 11];
-var ART_R = [16, 19, 23, 28, 33, 39, 46, 54, 62, 70, 78, 86];
-function artOf(lv) { return ART_MAP[lv] !== undefined ? ART_MAP[lv] : lv; }
 /* 月球 / 地球改用生成式写实球体贴图（512² 透明底，内联成 data URI，保持单文件）。
    贴图自带"左上受光 + 右下暗部"，所以 shade 层只做很轻的压暗与轮廓光，
    否则叠两遍光照会把球面压黑、坑也糊掉。 */
@@ -2866,6 +2972,7 @@ var PHOTO_SRC = {
   1: "https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/PqTcbqovZouMcGxv6llcX87enXg"
 ,
   2: "https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/KN3tbOsCkocaS3xd2vycn639nNf",
+  3: "https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/GBoDbb0m1oncncxndG0c17TgnZc",
   4: "https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/DYS2bB49BotpCIxsuhCcA2nwnVe",
   5: "https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/KgmfbzdEhoIAIsxPhPdc9zzRnMg",
   6: "https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/Ewdwb4y0zoeFBJxr2uAcpADsnHf",
@@ -2874,6 +2981,14 @@ var PHOTO_SRC = {
   9: "https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/ECyQbLqYPoEyDSxWDgic8qkQnWg",
   10: "https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/NncLbuyXYooVeBxKavycYCq1nrf",
   11: "https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/RmCzbD6zCoSvGVx1wuYcPFaInJf"};
+/* 上帝之手：一张预热好的发光手贴图（黑底，靠 lighter 叠加吃掉底） */
+var HAND_SRC = "https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/V59mbsAZ5oztFAxkAKfcoLmVnTe";
+var HAND_IMG = null;
+(function () {
+  var im = new Image();
+  im.onload = function () { HAND_IMG = im; };
+  im.src = HAND_SRC;
+})();
 var PHOTO_IMG = {};
 (function () {
   Object.keys(PHOTO_SRC).forEach(function (k) {
@@ -2898,16 +3013,16 @@ function bakeCanvas(w, h, mult) {
 /* mult = 超采样倍率：图鉴英雄位把天体放大到盘面 2~4 倍时，按放大后的像素量重新烘焙，
    否则小天体的精灵被拉大会糊成一团。key 里带倍率，不同倍率各自缓存。 */
 function bodySprite(lv, variant, layer, mult) {
-  var m = mult || 1, art = artOf(lv);
-  var key = art + "|" + variant + "|" + layer + "|" + m;
+  var m = mult || 1;
+  var key = lv + "|" + variant + "|" + layer + "|" + m;
   var hit = spriteCache[key];
   if (hit) return hit;
-  var r = ART_R[art], pad = art === 2 ? 1.62 : 1.38, size = Math.ceil(r * 2 * pad);
+  var r = BODIES[lv].r, pad = lv === 2 ? 1.62 : 1.38, size = Math.ceil(r * 2 * pad);
   var spr = bakeCanvas(size, size, m);
   spr.r = r; spr.size = size;
   var saved = ctx, t = G.time;
   ctx = spr.g; G.time = 1.234;   /* 烘焙时闪烁相位定格，保证每次烘焙一致 */
-  drawBodyArt(art, size / 2, size / 2, r, 0, variant * 137.5 + 11.3, layer);
+  drawBodyArt(lv, size / 2, size / 2, r, 0, variant * 137.5 + 11.3, layer);
   G.time = t; ctx = saved;
   spriteCache[key] = spr;
   return spr;
@@ -2949,6 +3064,63 @@ function drawShadow(x, y, rad) {
   }
   ctx.drawImage(shadowCache.c, x - rad, y - rad, rad * 2, rad * 2);
 }
+/* ---------- 玻璃球外壳 ----------
+   一张预烘的 192² 精灵，每帧一次 drawImage 就给任何天体罩上同一种玻璃质感：
+   ① 外缘内阴影（玻璃厚度压出暗边，把球从深空里浮起来）
+   ② 右下方球体自遮挡的暗折
+   ③ 内侧非涅尔亮环（越靠轮廓越亮，玻璃边缘聚光的关键）
+   ④ 左上镜面高光：一大团柔光 + 一个锐利小点（玻璃球最标志性的那两点）
+   ⑤ 底部透射亮带（光穿过去在球底聚起来）
+   ⑥ 上缘一道细反光弧
+   光源固定左上，和原本受光方向一致，不随自转摆动。 */
+var glassCache = null;
+function glassShell(x, y, r, alpha) {
+  if (!glassCache) {
+    var S = 192, R = S / 2, sp = bakeCanvas(S, S), g = sp.g;
+    var sh = g.createRadialGradient(R, R, R * 0.78, R, R, R);
+    sh.addColorStop(0, "rgba(2,4,12,0)");
+    sh.addColorStop(0.60, "rgba(2,4,12,0.09)");
+    sh.addColorStop(0.90, "rgba(2,4,12,0.24)");
+    sh.addColorStop(1, "rgba(2,4,12,0.40)");
+    g.fillStyle = sh; g.beginPath(); g.arc(R, R, R, 0, 6.283); g.fill();
+    var sc = g.createRadialGradient(R * 1.34, R * 1.38, R * 0.06, R * 1.18, R * 1.20, R * 0.92);
+    sc.addColorStop(0, "rgba(3,5,16,0.26)");
+    sc.addColorStop(1, "rgba(3,5,16,0)");
+    g.fillStyle = sc; g.beginPath(); g.arc(R, R, R * 0.995, 0, 6.283); g.fill();
+    g.globalCompositeOperation = "lighter";
+    var rim = g.createRadialGradient(R, R, R * 0.72, R, R, R);
+    rim.addColorStop(0, "rgba(150,195,255,0)");
+    rim.addColorStop(0.54, "rgba(150,195,255,0.05)");
+    rim.addColorStop(0.80, "rgba(186,214,255,0.17)");
+    rim.addColorStop(0.925, "rgba(226,240,255,0.36)");
+    rim.addColorStop(0.975, "rgba(255,255,255,0.26)");
+    rim.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = rim; g.beginPath(); g.arc(R, R, R, 0, 6.283); g.fill();
+    var hx = R - R * 0.33, hy = R - R * 0.37;
+    var hp = g.createRadialGradient(hx, hy, 0, hx, hy, R * 0.46);
+    hp.addColorStop(0, "rgba(255,255,255,0.40)");
+    hp.addColorStop(0.28, "rgba(230,242,255,0.15)");
+    hp.addColorStop(1, "rgba(200,226,255,0)");
+    g.fillStyle = hp; g.fillRect(0, 0, S, S);
+    var spx = R - R * 0.26, spy = R - R * 0.33;
+    var sg = g.createRadialGradient(spx, spy, 0, spx, spy, R * 0.115);
+    sg.addColorStop(0, "rgba(255,255,255,0.88)");
+    sg.addColorStop(0.45, "rgba(255,255,255,0.28)");
+    sg.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = sg; g.beginPath(); g.arc(spx, spy, R * 0.115, 0, 6.283); g.fill();
+    var bt = g.createRadialGradient(R, R * 1.50, 0, R, R * 1.50, R * 0.60);
+    bt.addColorStop(0, "rgba(212,236,255,0.15)");
+    bt.addColorStop(1, "rgba(212,236,255,0)");
+    g.fillStyle = bt; g.fillRect(0, R, S, R);
+    g.strokeStyle = "rgba(255,255,255,0.11)"; g.lineWidth = R * 0.024; g.lineCap = "round";
+    g.beginPath(); g.arc(R, R, R * 0.700, Math.PI * 1.20, Math.PI * 1.44); g.stroke();
+    glassCache = sp;
+  }
+  ctx.save();
+  ctx.globalAlpha = (alpha === undefined ? 1 : alpha);
+  ctx.drawImage(glassCache.c, x - r, y - r, r * 2, r * 2);
+  ctx.restore();
+}
 var SOLAR_PLANETS = [   /* 火星/地球/木星/土星(带环)/海王星/天王星 写实配色 */
   { o: 0, sp: 2.6, ph: 0.4, c: "#d1603d", hi: "#ffb08a", s: 0.110 },
   { o: 0, sp: 2.6, ph: 3.6, c: "#2f8fe8", hi: "#bfe6ff", s: 0.125 },
@@ -2958,7 +3130,6 @@ var SOLAR_PLANETS = [   /* 火星/地球/木星/土星(带环)/海王星/天王�
   { o: 2, sp: 1.0, ph: 4.5, c: "#7fd4d4", hi: "#d8ffff", s: 0.140 }
 ];
 function drawBody(lv, x, y, r, angle, seed, mult) {
-  lv = artOf(lv);                       /* 6 级简版：先把级换算成美术资源级 */
   var variant = Math.abs(Math.floor(seed || 0)) % 3, ms = mult || 1;
   if (lv !== 2) drawShadow(x, y, r * 1.50);   /* 除太阳外都先挖一圈暗，边缘才和星野分得开 */
   if (lv === 0 || lv === 1) {           /* 球体+光影不动，表面随自转 */
@@ -2970,7 +3141,12 @@ function drawBody(lv, x, y, r, angle, seed, mult) {
     drawSprite(bodySprite(lv, variant, "base", ms), x, y, r, 0);
     drawSprite(bodySprite(lv, variant, "spin", ms), x, y, r, angle * 0.8);
     drawGlow(x, y, r * 1.5, "255,170,50", 0.10 + 0.07 * Math.sin(G.time * 5 + seed));
-  } else if (lv === 3) {                /* 轨道+中心太阳定格，行星实时公转 */
+  } else if (lv === 3 && PHOTO_IMG[3]) { /* 太阳系：整幅写实黄道盘，和其他天体同一套照片质感 */
+    ctx.save(); ctx.translate(x, y); ctx.rotate(angle * 0.35);
+    ctx.globalCompositeOperation = "lighter";
+    ctx.drawImage(PHOTO_IMG[3], -r * 1.06, -r * 1.06, r * 2.12, r * 2.12);
+    ctx.restore();
+  } else if (lv === 3) {                /* 兜底：轨道+中心太阳定格，行星实时公转 */
     drawSprite(bodySprite(lv, variant, "base", ms), x, y, r, 0);
     var orbits = [0.50, 0.75, 1.00], tiltY = 0.90;   /* 与烘焙轨道同参数，行星贴轨公转 */
     ctx.save(); ctx.translate(x, y); ctx.rotate(-0.30);
@@ -3017,6 +3193,8 @@ function drawBody(lv, x, y, r, angle, seed, mult) {
   } else {
     drawSprite(bodySprite(lv, variant, "all", ms), x, y, r, angle);
   }
+  /* 所有分支画完统一罩玻璃壳：同一光源、同一厚度，12 个天体才是一套 */
+  glassShell(x, y, r, lv === 2 ? 0.72 : 1);
 }
 /* 静态背景层：深空底+星云+星野+盘面底，一张图 */
 function bgSprite() {
@@ -3249,7 +3427,7 @@ $("pause-sfx-btn").addEventListener("click", function () {
    内部的 G.time 闪烁 + angle 慢转）。动画只在图鉴打开时跑 rAF，关掉即停；
    打开时 tick 只走 G.time，物理暂停，关闭回原状态不打断对局。 */
 var codexOpen = false, codexRaf = null, codexCells = [];
-var CODEX_SPEED = [1.0, 1.10, 0.85, 0.70, 0.42, 0.16];
+var CODEX_SPEED = [1.0, 1.15, 0.8, 0.65, 0.6, 0.5, 0.42, 0.3, 0.25, 0.21, 0.18, 0.14];
 /* 图鉴 angle 推进速度/级：约为盘面基础转速 SPIN 的 1.8 倍，小格子里也看得清在转 */
 function codexDispR(lv) { return 12.5 + (BODIES[lv].r - 16) * 0.32; }            /* 图示半径随碰撞半径递增 */
 
@@ -3264,7 +3442,7 @@ function codexHeroSet(lv) {
   var nameEl = $("codex-hero-name");
   nameEl.textContent = locked ? "？？？" : FULL_NAME[lv];
   nameEl.style.color = locked ? "#7d8ab4" : b.color;
-  $("codex-hero-tag").textContent = "NO. " + (lv + 1) + " / 6 · " + (locked ? "未点亮" : "已点亮");
+  $("codex-hero-tag").textContent = "NO. " + (lv + 1) + " / 12 · " + (locked ? "未点亮" : "已点亮");
   $("codex-hero-meta").textContent = locked
     ? ("合成到第 " + (lv + 1) + " 级才会点亮")
     : ("碰撞半径 " + b.r + " px · " + SIZES[lv] + " · 进化收益 +" + fmtYears(b.years) + " 年");
@@ -3372,7 +3550,7 @@ function codexPick(lv, silent) {
   });
 })();
 function refreshCodex() {
-  $("codex-progress").textContent = "已点亮 " + (save.unlocked + 1) + " / 6 · 合成更高级天体来点亮";
+  $("codex-progress").textContent = "已点亮 " + (save.unlocked + 1) + " / 12 · 合成更高级天体来点亮";
   codexCells.forEach(function (c) {
     var locked = c.lv > save.unlocked;
     c.el.classList.toggle("locked", locked);
